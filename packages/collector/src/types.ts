@@ -1,7 +1,5 @@
-import {ActiveProcessSnapshot, ProcessState, ProcessTrustSignals} from '@task-sentinel/shared';
-
-import {FULL_AUDIT} from "./adapters/constants.js";
 import {SnapshotProjection} from "./projectors/projectSnapshot.js";
+import {RawProcess} from "./adapters/RawProcess.js";
 
 export interface ProcessCollectorOptions {
     /**
@@ -74,90 +72,78 @@ export interface ProcessCollectorOptions {
     projection?: SnapshotProjection;
 }
 
+/**
+ * | `ScriptSection` | Affects                                                                                                                                                                         |
+ * | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+ * | `cim`           | Core process identity: `pid`, `parentPid`, `executableName`, `executionPath`, `commandLine`, maybe `state`                                                                      |
+ * | `owner`         | `user`                                                                                                                                                                          |
+ * | `metadata`      | `trust.metadataPublisher`                                                                                                                                                       |
+ * | `signature`     | `trust.signaturePublisher`, `trust.isSigned`, `trust.hasValidSignature`                                                                                                         |
+ * | `hash`          | `trust.sha256`                                                                                                                                                                  |
+ * | `trust`         | `trust.isKnownPath`, or a combined trust pass if you want one section to populate metadata, signature, hash, and path trust                                                     |
+ * | `window`        | `window.hasVisibleWindow`, `window.title`                                                                                                                                       |
+ * | `lifecycle`     | `lifecycle.startTime`, `lifecycle.uptimeSeconds`, `lifecycle.priorityClass`                                                                                                     |
+ * | `network`       | `network.tcpConnectionCount`, `network.listeningPortCount`, `network.establishedConnectionCount`, plus `instant.networkConnectionCount` and telemetry network totals if sampled |
+ * | `gpu`           | `instant.gpuUsagePercent`, `instant.gpuDedicatedMemoryMb`, `instant.gpuSharedMemoryMb`, `instant.gpuEngine`, and matching `telemetry.gpu*` fields                               |
+ * | `disk`          | `telemetry.diskReadBytesPerSecond`, `telemetry.diskWriteBytesPerSecond`, `telemetry.diskTotalBytesPerSecond`                                                                    |
+ * | `io`            | `ioOperations.readOperationsCount`, `ioOperations.writeOperationsCount`, plus `counters.ioReadBytes`, `counters.ioWriteBytes`                                                   |
+ * | `cpu`           | `counters.cpuSeconds`, `telemetry.cpuPercent`                                                                                                                                   |
+ * | `memory`        | `memory.workingSetMb`, `memory.privateMemoryMb`, `memory.virtualMemoryMb`, plus `instant.memoryMb` and `telemetry.memoryMb`                                                     |
+ * | `threads`       | `instant.threads`, `telemetry.threads`                                                                                                                                          |
+ * | `handles`       | `instant.handles`, `telemetry.handles`                                                                                                                                          |
+ * */
 export type ScriptSection =
+    | 'parent-pid'
+    | 'execution-path'
+    | 'command-line'
+    | 'user'
     | 'cim'
     | 'owner'
-    | 'network'
-    | 'gpu'
-    | 'disk'
+    | 'metadata-publisher'
     | 'cpu'
     | 'memory'
+    | 'disk'
+    | 'network'
+    | 'gpu'
     | 'threads'
-    | 'handles';
+    | 'handles'
+    | 'lifecycle'
+    | 'priority'
+    | 'memory-deep'
+    | 'disk-deep'
+    | 'network-deep'
+    | 'window'
+    | 'security';
 
 export interface ProcessCollectionProfile {
     includeParentPid?: boolean;
     includeExecutionPath?: boolean;
-
     includeCommandLine?: boolean;
     includeUser?: boolean;
+    includeMetadataPublisher?: boolean;
 
     includeCpu?: boolean;
     includeMemory?: boolean;
     includeDisk?: boolean;
     includeNetwork?: boolean;
     includeGpu?: boolean;
-
     includeThreads?: boolean;
     includeHandles?: boolean;
-}
 
-export interface RawProcessCounters {
-    /** Cumulative CPU time in seconds. Used to calculate CPU % between samples. */
-    cpuSeconds: number;
+    includeLifecycle?: boolean;
+    includePriority?: boolean;
+    includeMemoryDeep?: boolean;
+    includeDiskDeep?: boolean;
+    includeNetworkDeep?: boolean;
+    includeWindow?: boolean;
+    includeSecurity?: boolean;
 
-    /** Cumulative process IO read bytes. Used to calculate disk read rate between samples. */
-    ioReadBytes: number;
-
-    /** Cumulative process IO write bytes. Used to calculate disk write rate between samples. */
-    ioWriteBytes: number;
-}
-
-export interface RawProcessInstantMetrics {
-    memoryMb: number;
-    threads: number;
-    handles: number;
-    networkConnectionCount: number;
-    gpuUsagePercent: number;
-    gpuDedicatedMemoryMb?: number;
-    gpuSharedMemoryMb?: number;
-    gpuEngine?: string;
-}
-
-export interface RawProcessTelemetry {
-    cpuPercent: number;
-    memoryMb: number;
-    diskReadBytesPerSecond: number;
-    diskWriteBytesPerSecond: number;
-    networkReceiveBytesPerSecond: number;
-    networkSendBytesPerSecond: number;
-    networkConnectionCount: number;
-    gpuUsagePercent: number;
-    gpuDedicatedMemoryMb?: number;
-    gpuSharedMemoryMb?: number;
-    gpuEngine?: string;
-    threads: number;
-    handles: number;
-}
-
-
-export interface RawProcess {
-    pid: number;
-    parentPid?: number;
-    executableName: string;
-    executionPath?: string;
-    commandLine?: string;
-    user?: string;
-    state?: ProcessState;
-
-    /** Raw cumulative OS counters. Collector converts these into rates. */
-    counters: RawProcessCounters;
-
-    /** Instant values directly reported by the OS. */
-    instant: RawProcessInstantMetrics;
-
-    /** Normalized values produced by ProcessCollector. */
-    telemetry?: RawProcessTelemetry;
+    needsCim?: boolean;
+    needsOwner?: boolean;
+    needsDisk?: boolean;
+    needsNetwork?: boolean;
+    needsGpu?: boolean;
+    needsMetadataPublisher?: boolean;
 }
 
 export interface ProcessAdapter {

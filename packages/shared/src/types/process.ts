@@ -1,29 +1,119 @@
-import type { BehaviorTag, ProcessDomain, ProcessState, Vitality } from '../constants/enums.js';
-import type { ResourceTelemetry } from './telemetry.js';
+import {type BehaviorTag, type ProcessDomain, ProcessState, type Vitality} from "../constants/enums.js";
 
-export interface ProcessIdentity {
+export interface ProcessIdentitySnapshot {
     pid: number;
-    parentPid?: number;
+    parentPid?: number | null;
     executableName: string;
-    executionPath?: string;
-    commandLine?: string;
-    user?: string;
+    executionPath?: string | null;
+    commandLine?: string | null;
+    user?: string | null;
+    state?: ProcessState;
 }
 
 export interface ProcessTrustSignals {
-    sha256?: string;
-    metadataPublisher?: string;
-    signaturePublisher?: string;
-    hasValidSignature?: boolean;
-    isKnownPath?: boolean;
+    score?: number;
+
+    file?: {
+        sha256?: string | null;
+    };
+
+    path?: {
+        known?: boolean;
+        value?: string | null;
+    };
+
+    signature?: {
+        signed?: boolean;
+        valid?: boolean;
+        publisher?: string | null;
+    };
+
+    metadata?: {
+        publisher?: string | null;
+    };
+
+    reasons?: string[];
 }
 
-export interface ActiveProcessSnapshot extends ProcessIdentity {
-    state: ProcessState;
+export interface ProcessLifecycleSnapshot {
+    startTime?: string | null;
+    uptimeSeconds?: number;
+    priorityClass?: string | null;
+}
+
+export interface ProcessResourceSnapshot {
+    cpuSeconds: number;
+
+    memory: {
+        currentMb: number;
+        workingSetMb?: number;
+        privateMemoryMb?: number;
+        virtualMemoryMb?: number;
+    };
+
+    threads: number;
+    handles: number;
+
+    gpu: {
+        usagePercent: number;
+        dedicatedMemoryMb?: number;
+        sharedMemoryMb?: number;
+        engine?: string;
+    };
+
+    disk: {
+        readBytes: number;
+        writeBytes: number;
+    };
+}
+
+export interface ProcessTelemetrySnapshot {
+    cpuPercent: number;
+
+    memoryMb: number;
+    threads: number;
+    handles: number;
+
+    disk: {
+        readBytesPerSecond: number;
+        writeBytesPerSecond: number;
+        totalBytesPerSecond: number;
+    };
+
+    network: {
+        receiveBytesPerSecond: number;
+        sendBytesPerSecond: number;
+        totalBytesPerSecond: number;
+        connectionCount: number;
+    };
+
+    gpu: {
+        usagePercent: number;
+        dedicatedMemoryMb?: number;
+        sharedMemoryMb?: number;
+        engine?: string;
+    };
+}
+
+export interface ProcessWindowSnapshot {
+    hasVisibleWindow?: boolean;
+    title?: string | null;
+}
+
+export interface ProcessNetworkSnapshot {
+    connectionCount: number;
+    tcpConnectionCount?: number;
+    listeningPortCount?: number;
+    establishedConnectionCount?: number;
+}
+
+export interface ProcessIoSnapshot {
+    readOperationsCount?: number;
+    writeOperationsCount?: number;
+}
+
+export interface ProcessClassification {
     vitality: Vitality;
     domain: ProcessDomain;
-    telemetry: ResourceTelemetry;
     activeFlags: BehaviorTag[];
-    trust: ProcessTrustSignals;
-    observedAtEpochMs: number;
 }

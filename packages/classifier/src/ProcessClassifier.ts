@@ -43,25 +43,33 @@ export class ProcessClassifier {
      * action. The returned snapshot is intended to be passed to the policy engine
      * for action evaluation.
      */
-    classify(process: ActiveProcessSnapshot, options: ProcessClassifierOptions = {}): ActiveProcessSnapshot {
-        const resourceThresholds = options.resourceThresholds
+    classify(process: ActiveProcessSnapshot, options: ProcessClassifierOptions = {},): ActiveProcessSnapshot {
+        const resourceThresholds = (options.resourceThresholds
             ? {...options.resourceThresholds}
-            : undefined;
+            : undefined) as ResourceThresholds | undefined;
+
+        const currentFlags = process.classification?.activeFlags ?? [];
 
         const classified: ActiveProcessSnapshot = {
             ...process,
-            vitality: inferVitality(process),
+            classification: {
+                ...process.classification,
+                vitality: inferVitality(process),
+            },
         };
 
         const flags = new Set([
-            ...classified.activeFlags,
-            ...resourceRules(classified, resourceThresholds as ResourceThresholds | undefined),
+            ...currentFlags,
+            ...resourceRules(classified, resourceThresholds),
             ...behaviorRules(classified),
         ]);
 
         return {
             ...classified,
-            activeFlags: [...flags],
+            classification: {
+                ...classified.classification,
+                activeFlags: [...flags],
+            },
         };
     }
 

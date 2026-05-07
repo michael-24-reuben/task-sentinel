@@ -1,85 +1,127 @@
-import {BehaviorTag, ProcessEvent, ProcessTrustSignals} from "@task-sentinel/shared";
+import {PolicyEvaluationBase} from "./types.js";
+import {
+    ActiveProcessSnapshot,
+    BehaviorTag,
+    ProcessEvent,
+    ProcessIoSnapshot,
+    ProcessLifecycleSnapshot,
+    ProcessNetworkSnapshot,
+    ProcessResourceSnapshot,
+    ProcessTelemetrySnapshot,
+    ProcessTrustSignals,
+    ProcessWindowSnapshot
+} from "@task-sentinel/shared";
 
-/*
-BehaviorTag = "HIGH_RESOURCE_DRAIN" | "NETWORK_HEAVY" | "DISK_HEAVY" | "GPU_HEAVY" | "HANDLE_LEAK_SUSPECTED" | "THREAD_LEAK_SUSPECTED" | "BLOATWARE" | "ORPHANED" | "GHOST_PROCESS" | "UNSIGNED" | "SUSPICIOUS_PATH" | "USER_VERIFIED" | "PENDING_REVIEW" | "POLICY_VIOLATION"
+export interface LightPolicyProcess {
+    observedAtEpochMs: number;
 
-ProcessEvent = "GHOST_PROCESS" | "PROCESS_STARTED" | "PROCESS_EXITED" | "CPU_SPIKE" | "RAM_SPIKE" | "PROCESS_CHANGED" | "NETWORK_SPIKE" | "NEW_SUSPICIOUS_BINARY" | "ORPHAN_DETECTED" | "POLICY_MATCHED" | "ACTION_RECOMMENDED" | "ACTION_TAKEN"
+    identity: Pick<
+        ActiveProcessSnapshot['identity'],
+        'pid' | 'executableName' | 'state'
+    >;
 
-ProcessTrustSignals {
-    sha256?: string
-    metadataPublisher?: string
-    signaturePublisher?: string
-    hasValidSignature?: boolean
-    isKnownPath?: boolean
-}*/
-export type ScanDiffSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    telemetry: Pick<
+        ProcessTelemetrySnapshot,
+        'cpuPercent' | 'memoryMb' | 'threads' | 'handles'
+    >;
 
-export interface CompactNetworkRate extends CompactIoRate {
-    c: number; // connection count
+    classification: {
+        activeFlags: BehaviorTag[];
+    };
 }
 
-export interface CompactIoRate {
-    r: number; // read / receive bytes per second
-    w: number; // write / send bytes per second
-    t: number; // total bytes per second
+export type LightPolicyEvaluation = PolicyEvaluationBase<'LIGHT', LightPolicyProcess>;
+
+
+export interface StandardPolicyProcess {
+    observedAtEpochMs: number;
+
+    identity: Pick<
+        ActiveProcessSnapshot['identity'],
+        | 'pid'
+        | 'parentPid'
+        | 'executableName'
+        | 'executionPath'
+        | 'commandLine'
+        | 'state'
+    >;
+
+    resources: Pick<
+        ProcessResourceSnapshot,
+        'cpuSeconds' | 'memory' | 'threads' | 'handles' | 'disk'
+    >;
+
+    telemetry: Omit<ProcessTelemetrySnapshot, 'gpu'>;
+
+    lifecycle?: Pick<
+        ProcessLifecycleSnapshot,
+        'startTime' | 'uptimeSeconds'
+    >;
+
+    window?: ProcessWindowSnapshot;
+
+    classification: ActiveProcessSnapshot['classification'];
 }
 
-export interface ProcessTelemetry {
-    cpuPercent: number;
-    memoryMb: number;
-    disk?: CompactIoRate;      // { r, w, t }
-    network?: CompactNetworkRate; // { r, w, t, c }
-    threads?: number;
-    handles?: number;
+export type StandardPolicyEvaluation = PolicyEvaluationBase<'STANDARD', StandardPolicyProcess>;
+
+
+export interface SurveillancePolicyProcess extends Omit<StandardPolicyProcess, 'identity'> {
+    identity: Pick<
+        ActiveProcessSnapshot['identity'],
+        | 'pid'
+        | 'parentPid'
+        | 'executableName'
+        | 'executionPath'
+        | 'commandLine'
+        | 'state'
+        | 'user'
+    >;
+
+    trust?: ProcessTrustSignals;
+    network?: ProcessNetworkSnapshot;
 }
+
+export interface SurveillancePolicyEvidence {
+    suspiciousFlags: BehaviorTag[];
+    trustReasons: string[];
+    policyNotes: string[];
+}
+
+export type SurveillancePolicyEvaluation = PolicyEvaluationBase<'SURVEILLANCE', SurveillancePolicyProcess> & {
+    evidence: SurveillancePolicyEvidence;
+};
+
 
 export interface TelemetryHistoryEntry {
     observedAtEpochMs: number;
-    telemetry: ProcessTelemetry;
+    telemetry: ProcessTelemetrySnapshot;
+    resources: ProcessResourceSnapshot;
     activeFlags: BehaviorTag[];
     events: ProcessEvent[];
 }
 
-export interface StandardPolicyEvaluation {
-    mode: 'STANDARD';
-    process: {
-        pid: number;
-        parentPid: number | null;
-        executableName: string;
-        executionPath?: string | null;
-        severity: ScanDiffSeverity;
-        state: 'RUNNING' | 'EXITED' | 'UNKNOWN';
-        vitality: string;
-        domain: string;
-        telemetry: ProcessTelemetry;
-        activeFlags: string[];
-        trust?:  ProcessTrustSignals;
-        observedAtEpochMs: number;
-    };
-    telemetryHistoryLimit: number;
+export interface FullPolicyEvidence {
     telemetryHistory: TelemetryHistoryEntry[];
-    events: ProcessEvent[];
-    action: string;
-    reasons: string[];
-    matchedRuleIds: string[];
-    safeToAutoAct: boolean;
+    parent?: ActiveProcessSnapshot;
+    children?: ActiveProcessSnapshot[];
+    io?: ProcessIoSnapshot;
+    network?: ProcessNetworkSnapshot;
+    trust?: ProcessTrustSignals;
 }
 
-export interface FullPolicyEvaluation extends Omit<StandardPolicyEvaluation, 'mode'> {
-    mode: 'FULL';
-    process: StandardPolicyEvaluation['process'] & {
-        commandLine?: string | null;
-        parentExecutableName?: string | null;
-        hash?: {
-            sha256?: string;
-        };
-        signature?: {
-            signed?: boolean;
-            valid?: boolean;
-            publisher?: string | null;
-        };
-    };
-}
+export type FullPolicyEvaluation = PolicyEvaluationBase<'FULL', ActiveProcessSnapshot> & {
+    evidence: FullPolicyEvidence;
+};
 
-export type PolicyEvaluationResult = StandardPolicyEvaluation | FullPolicyEvaluation;
 
+export type PolicyEvaluationResult =
+    | LightPolicyEvaluation
+    | StandardPolicyEvaluation
+    | SurveillancePolicyEvaluation
+    | FullPolicyEvaluation;
+
+// LIGHT        -> cheap live signal
+// STANDARD     -> normal observer decision
+// SURVEILLANCE -> security/trust-aware review
+// FULL         -> complete snapshot + history/tree evidence

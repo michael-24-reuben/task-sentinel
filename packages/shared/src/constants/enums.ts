@@ -56,33 +56,6 @@ export const PROCESS_STATE = {
 
 export type ProcessState = (typeof PROCESS_STATE)[keyof typeof PROCESS_STATE];
 
-export const DECISION = {
-    IGNORE: 'IGNORE',
-    MONITOR: 'MONITOR',
-    AUTO_KILL: 'AUTO_KILL',
-    WHITELIST: 'WHITELIST',
-    SNOOZE: 'SNOOZE',
-    REQUIRE_CONFIRMATION: 'REQUIRE_CONFIRMATION',
-} as const;
-
-export type UserDecision = (typeof DECISION)[keyof typeof DECISION];
-
-export const CONSTRAINT = {
-    ALWAYS_ACTIVE: 'ALWAYS_ACTIVE',
-    CONTEXTUAL_SAFETY: 'CONTEXTUAL_SAFETY',
-    RESOURCE_CAPPING: 'RESOURCE_CAPPING',
-    TIME_RESTRICTED: 'TIME_RESTRICTED',
-} as const;
-
-export type PolicyConstraint = (typeof CONSTRAINT)[keyof typeof CONSTRAINT];
-
-export const MATCH_TYPE = {
-    EXACT_NAME: 'EXACT_NAME',
-    REGEX: 'REGEX',
-    PATH_PREFIX: 'PATH_PREFIX',
-} as const;
-
-export type PolicyMatchType = (typeof MATCH_TYPE)[keyof typeof MATCH_TYPE];
 
 export const POLICY_ACTION = {
     ALLOW: 'ALLOW',

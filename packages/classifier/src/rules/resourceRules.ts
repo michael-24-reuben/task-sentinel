@@ -1,4 +1,4 @@
-import { BEHAVIOR_TAG, type ActiveProcessSnapshot, type BehaviorTag } from '@task-sentinel/shared';
+import {BEHAVIOR_TAG, type ActiveProcessSnapshot, type BehaviorTag, emptyProcessSnapshot, ProcessTelemetrySnapshot} from '@task-sentinel/shared';
 
 export interface ResourceThresholds {
     highCpuPercent: number;
@@ -27,7 +27,10 @@ export function resourceRules(
     thresholds: ResourceThresholds = DEFAULT_RESOURCE_THRESHOLDS,
 ): BehaviorTag[] {
     const flags = new Set<BehaviorTag>();
-    const { telemetry } = process;
+    let { telemetry } = process;
+    if (!telemetry) {
+        telemetry = emptyProcessSnapshot.select("telemetry") as ProcessTelemetrySnapshot;
+    }
 
     if (telemetry.cpuPercent >= thresholds.highCpuPercent || telemetry.memoryMb >= thresholds.highMemoryMb) {
         flags.add(BEHAVIOR_TAG.HIGH_RESOURCE_DRAIN);

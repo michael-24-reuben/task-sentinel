@@ -1,78 +1,62 @@
-import {ActiveProcessSnapshot} from "@task-sentinel/shared";
+import {ActiveProcessSnapshot, emptyProcessSnapshot} from "@task-sentinel/shared";
 
-export type SnapshotField =
-    | 'commandLine'
-    | 'user'
-    | 'trust'
-    | 'telemetry'
-    | 'telemetry.disk'
-    | 'telemetry.network'
-    | 'telemetry.gpu'
-    | 'telemetry.threads'
-    | 'telemetry.handles';
+type Primitive =
+    | string
+    | number
+    | boolean
+    | bigint
+    | symbol
+    | null
+    | undefined
+    | Date
+    | Function;
+
+export type DotPath<T> = {
+    [K in keyof T & string]:
+    T[K] extends Primitive ? K : T[K] extends Array<unknown>
+        ? K : K | `${K}.${DotPath<T[K]>}`;
+}[keyof T & string];
+
+export type SnapshotField = DotPath<ActiveProcessSnapshot>;
 
 export interface SnapshotProjection {
     omit?: SnapshotField[];
 }
 
-export function projectSnapshot(
-    snapshot: ActiveProcessSnapshot,
-    projection: SnapshotProjection = {},
-): ActiveProcessSnapshot {
-    const omit = new Set(projection.omit ?? []);
 
-    return {
-        ...snapshot,
+function setByPath<T extends object>(target: T, path: string, value: unknown,): void {
+    const parts = path.split(".");
 
-        commandLine: omit.has('commandLine') ? undefined : snapshot.commandLine,
-        user: omit.has('user') ? undefined : snapshot.user,
-        trust: omit.has('trust') ? {} : snapshot.trust,
+    let cursor: Record<string, unknown> = target as Record<string, unknown>;
 
-        telemetry: omit.has('telemetry')
-            ? {
-                cpuPercent: 0,
-                memoryMb: 0,
-                disk: {
-                    readBytesPerSecond: 0,
-                    writeBytesPerSecond: 0,
-                    totalBytesPerSecond: 0,
-                },
-                network: {
-                    receiveBytesPerSecond: 0,
-                    sendBytesPerSecond: 0,
-                    totalBytesPerSecond: 0,
-                    connectionCount: 0,
-                },
-                gpu: {
-                    usagePercent: 0,
-                },
-                threads: 0,
-                handles: 0,
-            }
-            : {
-                ...snapshot.telemetry,
-                disk: omit.has('telemetry.disk')
-                    ? {
-                        readBytesPerSecond: 0,
-                        writeBytesPerSecond: 0,
-                        totalBytesPerSecond: 0,
-                    }
-                    : snapshot.telemetry.disk,
-                network: omit.has('telemetry.network')
-                    ? {
-                        receiveBytesPerSecond: 0,
-                        sendBytesPerSecond: 0,
-                        totalBytesPerSecond: 0,
-                        connectionCount: 0,
-                    }
-                    : snapshot.telemetry.network,
-                gpu: omit.has('telemetry.gpu')
-                    ? {
-                        usagePercent: 0,
-                    }
-                    : snapshot.telemetry.gpu,
-                threads: omit.has('telemetry.threads') ? 0 : snapshot.telemetry.threads,
-                handles: omit.has('telemetry.handles') ? 0 : snapshot.telemetry.handles,
-            },
-    };
+    for (let index = 0; index < parts.length - 1; index++) {
+        const part = parts[index];
+
+        const next = cursor[part];
+
+        if (!next || typeof next !== "object") {
+            cursor[part] = {};
+        }
+
+        cursor = cursor[part] as Record<string, unknown>;
+    }
+
+    const finalKey = parts[parts.length - 1];
+    cursor[finalKey] = value;
+}
+
+export function projectSnapshot(snapshot: ActiveProcessSnapshot, projection: SnapshotProjection = {},): ActiveProcessSnapshot {
+    const omit = new Set<SnapshotField>(projection.omit ?? []);
+
+    const projected = structuredClone(snapshot) as ActiveProcessSnapshot;
+
+    for (const emitEntry of omit) {
+        setByPath(
+            projected,
+            emitEntry,
+            emptyProcessSnapshot.select(emitEntry),
+        );
+    }
+
+    return projected;
 }

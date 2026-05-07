@@ -1,10 +1,11 @@
 import {
-    ActiveProcessSnapshot, DEFAULT_PROCESS_EVENT_THRESHOLDS,
+    ActiveProcessSnapshot, DEFAULT_PROCESS_EVENT_THRESHOLDS, stringifyWithInlineNodes,
     UserDecisionRule
 } from '@task-sentinel/shared';
-import {ProcessCollector, ScriptSection} from '@task-sentinel/collector';
+import {initAccessPrivilegeValidator, ProcessCollector, ScriptSection} from '@task-sentinel/collector';
 import {DEFAULT_RESOURCE_THRESHOLDS, ProcessClassifier} from '@task-sentinel/classifier';
-import {createProcessScanDiffState, evaluateProcessScanDiff} from "@task-sentinel/policy-engine";
+import {createProcessScanDiffState, DEFAULT_SAFETY_BOUNDARIES, evaluateProcessScanDiff, PolicyEngine, PolicyEvaluationMode} from "@task-sentinel/policy-engine";
+import { appendFile } from 'node:fs/promises';
 
 export interface ObserverRuntimeOptions {
     intervalMs: number;
@@ -12,8 +13,12 @@ export interface ObserverRuntimeOptions {
     clearScreen: boolean;
     maxScans?: number;
     scanLevel: ScriptSection[];
+    scanLevelMode: PolicyEvaluationMode;
     cpuSpikePercent?: number;
     memorySurgeMb?: number;
+
+    requireAdmin?: boolean;
+    enableLogging?: boolean;
 }
 
 export interface ObserverRuntimeConfig {
@@ -27,20 +32,6 @@ function sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function normalizeIdentityPart(value: string | undefined): string {
-    return value?.trim().toLowerCase() ?? '';
-}
-
-function makeProcessKey(process: Pick<ActiveProcessSnapshot, 'pid' | 'executionPath' | 'executableName'>): string {
-    const identity = normalizeIdentityPart(process.executionPath) || normalizeIdentityPart(process.executableName);
-
-    return `${process.pid}::${identity}`;
-}
-
-function snapshotByKey(processes: ActiveProcessSnapshot[]): Map<string, ActiveProcessSnapshot> {
-    return new Map(processes.map((process) => [makeProcessKey(process), process]));
-}
-
 
 export async function runObserver(config: ObserverRuntimeConfig): Promise<void> {
     const {
@@ -49,6 +40,20 @@ export async function runObserver(config: ObserverRuntimeConfig): Promise<void> 
         options,
         classifier = new ProcessClassifier(),
     } = config;
+
+    const osValidator = await initAccessPrivilegeValidator();
+    const privilegeStatus = await osValidator.validate();
+    if (!privilegeStatus.isAdmin) {
+        console.log("IsAdmin: false");
+        console.warn(privilegeStatus.warnings.join("\n\n"));
+        if (options.requireAdmin) {
+            throw new Error(
+                "Observer requires Administrator privileges when started with --require-admin. " +
+                "Restart the terminal or IDE as Administrator and try again.",
+            );
+        }
+    }
+
 
     const scanDiffState = createProcessScanDiffState();
     let scanCount = 0;
@@ -75,6 +80,8 @@ export async function runObserver(config: ObserverRuntimeConfig): Promise<void> 
 
     let previousScan: ActiveProcessSnapshot[] = [];
 
+    const now = new Date().toISOString().replace(/[:.]/g, 'T');
+    const outputFile = `.out/out-${now}.log`;
     while (!options.maxScans || scanCount < options.maxScans) {
         const startedAt = Date.now();
 
@@ -92,33 +99,74 @@ export async function runObserver(config: ObserverRuntimeConfig): Promise<void> 
         if (scanCount === 0 && classifiedSnapshots.length > 0) {
             console.log('[DEBUG] First scan - sample of process PIDs:');
             console.log(classifiedSnapshots.slice(0, 10).map(p => ({
-                pid: p.pid,
-                name: p.executableName,
-                identity: `${p.pid}::${p.executableName}`,
+                pid: p.identity.pid,
+                name: p.identity.executableName,
+                identity: `${p.identity.pid}::${p.identity.executableName}`,
             })));
         }
 
-        const events = evaluateProcessScanDiff(previousScan, classifiedSnapshots, {
-            mode: 'FULL',
+        const scanEvaluations = evaluateProcessScanDiff(previousScan, classifiedSnapshots, {
+            mode: options.scanLevelMode,
             thresholds: DEFAULT_PROCESS_EVENT_THRESHOLDS,
             telemetryHistoryLimit: 5,
             state: scanDiffState,
             emitUnchanged: false,
         });
 
+        const snapshotLookup = new Map(
+            classifiedSnapshots.map((snapshot) => [
+                snapshot.identity.pid,
+                snapshot,
+            ]),
+        );
+
+        const policyEngine = new PolicyEngine();
+
+        const policyEvaluations = policyEngine.evaluateMany(scanEvaluations, {
+            rules,
+            snapshotLookup,
+            safetyBoundaries: DEFAULT_SAFETY_BOUNDARIES,
+        });
+
+        const scanDurationMs = Date.now() - startedAt;
+
+        let currentTime = new Date().toLocaleTimeString();
+        let logElements = [`[${currentTime}] TASK SENTINEL — LIVE OBSERVER`,
+            `[${currentTime}] Scan duration: ${scanDurationMs}ms`,
+            `[${currentTime}] Processes scanned: Previous=${previousScan.length} | Current=${classifiedSnapshots.length} | Changed=${policyEvaluations.length}`];
+
+        // Finish all slow/non-visual work before clearing the current console.
+        const compactJson = stringifyWithInlineNodes(
+            policyEvaluations,
+            [
+                'telemetry',
+                'resources',
+                'trust',
+                'reasons',
+                'activeFlags',
+            ],
+            2,
+        );
+        await appendFile(
+            outputFile,
+            [
+                '', '---', '',
+                ...logElements,
+                '',
+
+                '```json',
+                compactJson,
+                '```', '',
+            ].join('\n'),
+            'utf8',
+        );
+
+        // Clear only when the next loop output is ready to be printed.
         if (options.clearScreen) {
             console.clear();
         }
 
-        console.log(`TASK SENTINEL — LIVE OBSERVER (${new Date().toLocaleTimeString()})`);
-        console.log(`Processes scanned: ${classifiedSnapshots.length}`);
-        console.log(`Change events: ${events.length}`);
-        console.log(`Scan duration: ${Date.now() - startedAt}ms\n`);
-
-        console.log(`[DEBUG] Previous scan: ${previousScan.length} processes, Current: ${classifiedSnapshots.length} processes`);
-
-        console.log(JSON.stringify(events, null, 2));
-
+        console.log(logElements.join('\n'));
         previousScan = classifiedSnapshots;
         scanContext = null;
         scanCount += 1;

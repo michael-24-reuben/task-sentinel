@@ -16,14 +16,14 @@ export class PolicyLogger {
         const severity = this.resolveSeverity(result);
 
         // 1. Header (Always present)
-        const header = `[${time}] ${level.padEnd(5)} \"${process.executableName}\" PID:${process.pid} ${process.vitality} ${severity}`;
+        const header = `[${time}] ${level.padEnd(5)} \"${process.identity.executableName}\" PID:${process.identity.pid} ${process.classification.vitality} ${severity}`;
 
         // 2. Body Sections (Dynamic based on the enum provided)
         const body: string[] = [];
 
         // Grouping logic for clean multi-line output
         if (sections.includes('owner')) {
-            body.push(`OWNER: ${process.user || 'SYSTEM'}`);
+            body.push(`OWNER: ${process.identity.user || 'SYSTEM'}`);
         }
 
         // Metrics Row (CPU, RAM, GPU)
@@ -56,12 +56,12 @@ export class PolicyLogger {
 
         // CIM / Metadata
         if (sections.includes('cim')) {
-            body.push(`CIM: [Win32_Process] State:${process.state} Domain:${process.domain}`);
+            body.push(`CIM: [Win32_Process] State:${process.identity.state} Domain:${process.classification.domain}`);
         }
 
         // 3. Flags & Decisions
-        if (process.activeFlags.length > 0) {
-            body.push(`Flags: ${process.activeFlags.join(', ')}`);
+        if (process.classification.activeFlags.length > 0) {
+            body.push(`Flags: ${process.classification.activeFlags.join(', ')}`);
         }
 
         body.push(`Action: ${action}`);
@@ -85,12 +85,12 @@ export class PolicyLogger {
 
     private static resolveLevel(result: PolicyEvaluation): string {
         if (['CONFIRM_REQUIRED', 'BLOCKED_BY_SAFETY_BOUNDARY'].includes(result.action)) return 'ALERT';
-        if (result.action === 'NOTIFY' || result.process.activeFlags.length > 0) return 'WARN';
+        if (result.action === 'NOTIFY' || result.process.classification.activeFlags.length > 0) return 'WARN';
         return 'INFO';
     }
 
     private static resolveSeverity(result: PolicyEvaluation): string {
-        const count = result.process.activeFlags.length;
+        const count = result.process.classification.activeFlags.length;
         if (result.action === 'CONFIRM_REQUIRED' || count >= 3) return 'HIGH';
         if (count >= 1) return 'MEDIUM';
         return 'LOW';

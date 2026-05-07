@@ -1,10 +1,11 @@
 import type {ActiveProcessSnapshot} from '@task-sentinel/shared';
-import {mapRawProcess} from './mappers/mapRawProcess.js';
-import type {ProcessAdapter, ProcessCollectorOptions, RawProcess, ScriptSection} from './types.js';
+import {mapRawProcessToActiveSnapshot} from './mappers/mapRawProcess.js';
+import type {ProcessAdapter, ProcessCollectorOptions, ScriptSection} from './types.js';
 import {projectSnapshot} from "./projectors/projectSnapshot.js";
 import {FULL_AUDIT, FULL_PROFILE} from "./adapters/constants.js";
-import {enrichWithTelemetry, evalOSAdapter, evalProcessTrustSignals} from "./adapters/adapterContext.js";
+import {enrichWithTelemetry, evalOSAdapter} from "./adapters/adapterContext.js";
 import {sleep} from "./utils.js";
+import {RawProcess} from "./adapters/RawProcess.js";
 
 interface ProcessCollectorEvents {
     onRawProcessCollected?: (raw: RawProcess) => void | Promise<void>;
@@ -18,8 +19,7 @@ export class ProcessCollector {
     private readonly adapter: ProcessAdapter = evalOSAdapter();
     private readonly events: ProcessCollectorEvents = {};
 
-    constructor(
-        private readonly options: ProcessCollectorOptions = {
+    constructor(private readonly options: ProcessCollectorOptions = {
             profile: FULL_PROFILE,
             projection: {},
         },
@@ -68,10 +68,8 @@ export class ProcessCollector {
         for (const rawProcess of enrichedProcesses) {
             await this.emitRawProcessMapped(rawProcess);
 
-            // FIXME: The following process does not evaluate `trust`. Create a trust evaluation
-            const trustResolver = evalProcessTrustSignals();
-            const processTrustSignals = await trustResolver.resolve(rawProcess);
-            const mappedSnapshot = mapRawProcess(rawProcess, processTrustSignals, observedAtEpochMs);
+            const mappedSnapshot = mapRawProcessToActiveSnapshot(rawProcess, observedAtEpochMs);
+            // maps `projection` values by removing omitted fields and applying defaults as needed, so that the emitted snapshot is consistent with the collector's configuration
             const projectedSnapshot = projectSnapshot(mappedSnapshot, this.options.projection);
 
             await this.emitActiveProcessSnapshotMapped(projectedSnapshot, rawProcess);
@@ -86,10 +84,7 @@ export class ProcessCollector {
         await this.events.onRawProcessCollected?.(rawProcess);
     }
 
-    private async emitActiveProcessSnapshotMapped(
-        snapshot: ActiveProcessSnapshot,
-        rawProcess: RawProcess,
-    ): Promise<void> {
+    private async emitActiveProcessSnapshotMapped(snapshot: ActiveProcessSnapshot, rawProcess: RawProcess,): Promise<void> {
         await this.events.onSnapshotMapped?.(snapshot, rawProcess);
     }
 }

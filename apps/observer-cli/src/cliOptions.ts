@@ -1,5 +1,5 @@
 import type {ObserverRuntimeOptions} from "./observer.js";
-import {FAST_SCAN, ProcessCollectionProfile, SURVEILLANCE_PROFILE} from "@task-sentinel/collector";
+import {FAST_PROFILE, FAST_SCAN, ProcessCollectionProfile} from "@task-sentinel/collector";
 
 export interface CliOptions extends ObserverRuntimeOptions {
     sampleWindowMs: number;
@@ -14,6 +14,10 @@ export const DEFAULT_OPTIONS: CliOptions = {
     once: false, // Run once. Overrides maxScans value
     clearScreen: true, // Clear screen on new batch
     maxScans: undefined, // Max amount of scans before stopping. Undefined means it will run indefinitely until manually stopped.
-    profile: SURVEILLANCE_PROFILE, /*FULL_PROFILE, SURVEILLANCE_PROFILE*/
-    scanLevel: FAST_SCAN, /*FULL_AUDIT, STANDARD_SCAN, FAST_SCAN*/
+    profile: FAST_PROFILE,
+    scanLevel: FAST_SCAN,
+    scanLevelMode: 'LIGHT',
+
+    requireAdmin: false,
 };
+
