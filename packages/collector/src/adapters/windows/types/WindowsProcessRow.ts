@@ -67,8 +67,11 @@ export interface WindowsProcessRow {
     /** Local time at which the process started, as a string (e.g., ISO 8601). */
     StartTime?: string
 
-    /** CPU usage metric for the process (e.g., percentage or time slice, depending on collector). */
+    /** CPU usage metric for the process (e.g. time slice, depending on collector). */
     CPU?: number
+
+    /** CPU usage metric for the process in percentage. */
+    CpuPercent?: number
 
     /** Total number of bytes written by the process since it started. */
     WriteTransferCount?: number
@@ -106,9 +109,3 @@ export interface WindowsProcessRow {
     /** Number of TCP sockets currently in the Established state. */
     EstablishedConnectionCount?: number
 }
-
-/*
-(ProcessId|IsSigned|ReadTransferCount|UptimeSeconds|MetadataPublisher|ThreadCount|DiskTotalBytesPerSecond|HasVisibleWindow|SHA256|VirtualMemoryMb|WindowTitle|ParentProcessId|WorkingSetMb|WriteOperationsCount|User|DiskReadBytesPerSecond|StartTime|CPU|WriteTransferCount|PriorityClass|HandleCount|PrivateMemoryMb|ExecutablePath|DiskWriteBytesPerSecond|Name|ReadOperationsCount|CommandLine)
-
-(EstablishedConnectionCount|SignaturePublisher|HasValidSignature|IsKnownPath|TcpConnectionCount|ListeningPortCount)
-* */

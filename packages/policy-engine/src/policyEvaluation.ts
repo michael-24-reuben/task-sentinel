@@ -15,15 +15,9 @@ import {
 export interface LightPolicyProcess {
     observedAtEpochMs: number;
 
-    identity: Pick<
-        ActiveProcessSnapshot['identity'],
-        'pid' | 'executableName' | 'state'
-    >;
+    identity: Pick<ActiveProcessSnapshot['identity'], 'pid' | 'executableName' | 'state'>;
 
-    telemetry: Pick<
-        ProcessTelemetrySnapshot,
-        'cpuPercent' | 'memoryMb' | 'threads' | 'handles'
-    >;
+    telemetry: Pick<ProcessTelemetrySnapshot, 'cpuPercent' | 'memoryMb' | 'threads' | 'handles'>;
 
     classification: {
         activeFlags: BehaviorTag[];
@@ -46,17 +40,11 @@ export interface StandardPolicyProcess {
         | 'state'
     >;
 
-    resources: Pick<
-        ProcessResourceSnapshot,
-        'cpuSeconds' | 'memory' | 'threads' | 'handles' | 'disk'
-    >;
+    resources: Pick<ProcessResourceSnapshot, 'cpuSeconds' | 'memory' | 'threads' | 'handles' | 'disk'>;
 
     telemetry: Omit<ProcessTelemetrySnapshot, 'gpu'>;
 
-    lifecycle?: Pick<
-        ProcessLifecycleSnapshot,
-        'startTime' | 'uptimeSeconds'
-    >;
+    lifecycle?: Pick<ProcessLifecycleSnapshot, 'startTime' | 'uptimeSeconds'>;
 
     window?: ProcessWindowSnapshot;
 

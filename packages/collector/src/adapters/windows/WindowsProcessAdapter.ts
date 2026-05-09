@@ -92,17 +92,6 @@ export class WindowsProcessAdapter implements ProcessAdapter {
 
         const rows = toArray(JSON.parse(stdout || '[]') as WindowsProcessRow | WindowsProcessRow[]);
 
-        if (rows.length > 0) {
-            const firstTen = rows.slice(0, 10).map(r => ({
-                name: r.Name,
-                processId: r.ProcessId,
-            }));
-            // Log at most once per batch to avoid spam
-            if (Math.random() < 0.1) {
-                console.log('[DEBUG] Raw adapter rows (sample):', firstTen);
-            }
-        }
-
         return rows
             .filter((row) => Number.isFinite(Number(row.ProcessId)) && typeof row.Name === 'string')
             .map((row) => mapWindowsProcessRow(row));

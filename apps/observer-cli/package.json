@@ -28,7 +28,9 @@
     "@task-sentinel/shared": "file:../../packages/shared",
     "@task-sentinel/collector": "file:../../packages/collector",
     "@task-sentinel/classifier": "file:../../packages/classifier",
-    "@task-sentinel/policy-engine": "file:../../packages/policy-engine"
+    "@task-sentinel/ledger": "file:../../packages/ledger",
+    "@task-sentinel/policy-engine": "file:../../packages/policy-engine",
+    "@task-sentinel/cli-completion": "file:../../packages/cli-completion"
   },
   "devDependencies": {
     "tsx": "^4.19.0",

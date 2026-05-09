@@ -44,7 +44,7 @@ export interface ProcessCollectorOptions {
      * the scan becomes.
      *
      * Typical profiles:
-     * - FAST_SCAN     : minimal fields, lowest overhead
+     * - LIGHT_SCAN     : minimal fields, lowest overhead
      * - STANDARD_SCAN : balanced telemetry
      * - FULL_PROFILE  : maximum available process detail
      *

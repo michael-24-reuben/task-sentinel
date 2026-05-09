@@ -1,0 +1,268 @@
+{
+  "program": "task-sentinel",
+  "commands": {
+    "observe": {
+      "usage": "task-sentinel observe [mode] [collection] [options]",
+      "sequence": [
+        {
+          "slot": "mode",
+          "kind": "one",
+          "required": false,
+          "accepts": [
+            "mode"
+          ]
+        },
+        {
+          "slot": "collection",
+          "kind": "oneOrMore",
+          "required": false,
+          "accepts": [
+            "field",
+            "profile"
+          ]
+        },
+        {
+          "slot": "options",
+          "kind": "many",
+          "required": false,
+          "accepts": [
+            "options"
+          ]
+        }
+      ],
+      "groups": {
+        "mode": {
+          "description": "predefined scan level selection and profile selection shortcuts",
+          "type": "flag",
+          "exclusive": true,
+          "items": [
+            {
+              "name": "--LIGHT"
+            },
+            {
+              "name": "--STANDARD"
+            },
+            {
+              "name": "--SURVEILLANCE"
+            },
+            {
+              "name": "--FULL"
+            }
+          ]
+        },
+        "field": {
+          "description": "scan field selection",
+          "type": "option",
+          "exclusive": false,
+          "items": [
+            {
+              "name": "--scan-level",
+              "description": "Set the scan level (LIGHT, STANDARD, SURVEILLANCE, FULL or comma-separated fields)",
+              "value": {
+                "kind": "enum",
+                "source": "scanLevelValues"
+              },
+              "enums": [
+                {
+                  "value": "identity",
+                  "description": "Basic process information such as PID, name, and path."
+                },
+                {
+                  "value": "telemetry",
+                  "description": "Real-time performance metrics including CPU and memory usage."
+                },
+                {
+                  "value": "resources",
+                  "description": "Details about resource usage like handles, threads, and modules."
+                },
+                {
+                  "value": "trust",
+                  "description": "Information about the process's trust level and integrity."
+                },
+                {
+                  "value": "deep",
+                  "description": "In-depth analysis including parent-child relationships and loaded DLLs."
+                },
+                {
+                  "value": "network",
+                  "description": "Network activity associated with the process, such as open connections and ports."
+                },
+                {
+                  "value": "disk",
+                  "description": "Disk I/O statistics for the process."
+                },
+                {
+                  "value": "gpu",
+                  "description": "GPU usage metrics for the process."
+                },
+                {
+                  "value": "window",
+                  "description": "Information about windows owned by the process."
+                },
+                {
+                  "value": "security",
+                  "description": "Security-related information such as user context and privileges."
+                },
+                {
+                  "value": "all",
+                  "description": "Collect all available information about the process."
+                },
+                {
+                  "value": "parent-pid",
+                  "description": "Include the parent process ID in the scan results."
+                },
+                {
+                  "value": "execution-path",
+                  "description": "Include the full execution path of the process."
+                },
+                {
+                  "value": "command-line",
+                  "description": "Include the command line arguments used to start the process."
+                },
+                {
+                  "value": "user",
+                  "description": "Include the user account under which the process is running."
+                },
+                {
+                  "value": "cim",
+                  "description": "Include Common Information Model (CIM) data for the process."
+                },
+                {
+                  "value": "owner",
+                  "description": "Include information about the owner of the process."
+                },
+                {
+                  "value": "metadata-publisher",
+                  "description": "Include metadata about the publisher of the process executable."
+                },
+                {
+                  "value": "cpu",
+                  "description": "Include CPU usage statistics for the process."
+                },
+                {
+                  "value": "memory",
+                  "description": "Include memory usage statistics for the process."
+                },
+                {
+                  "value": "threads",
+                  "description": "Include information about threads within the process."
+                },
+                {
+                  "value": "handles",
+                  "description": "Include information about handles opened by the process."
+                },
+                {
+                  "value": "lifecycle",
+                  "description": "Include lifecycle events such as start and exit times for the process."
+                },
+                {
+                  "value": "priority",
+                  "description": "Include the priority level of the process."
+                },
+                {
+                  "value": "memory-deep",
+                  "description": "Include detailed memory usage information, such as working set and private bytes."
+                },
+                {
+                  "value": "disk-deep",
+                  "description": "Include detailed disk I/O information, such as read/write bytes and operations per second."
+                },
+                {
+                  "value": "network-deep",
+                  "description": "Include detailed network activity information, such as bytes sent/received and connection states."
+                }
+              ]
+            }
+          ],
+          "profile": {
+            "description": "collection profile override",
+            "type": "option",
+            "exclusive": false,
+            "items": [
+              {
+                "name": "--profile",
+                "description": "Use a predefined profile (FAST, STANDARD, SURVEILLANCE, FULL)",
+                "value": {
+                  "kind": "enum",
+                  "source": "profileValues"
+                },
+                "enums": [
+                  {
+                    "value": "LIGHT",
+                    "description": "A quick scan that collects essential information about processes with minimal overhead."
+                  },
+                  {
+                    "value": "STANDARD",
+                    "description": "A balanced scan that gathers a comprehensive set of data while maintaining reasonable performance."
+                  },
+                  {
+                    "value": "SURVEILLANCE",
+                    "description": "An in-depth scan designed for monitoring and analyzing processes over time, providing detailed insights."
+                  },
+                  {
+                    "value": "FULL",
+                    "description": "A thorough scan that collects extensive information about processes, ideal for deep analysis and troubleshooting."
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "description": "unordered runtime options",
+            "type": "mixed",
+            "exclusive": false,
+            "items": [
+              {
+                "name": "--interval",
+                "description": "interval between scans in seconds",
+                "value": {
+                  "kind": "number"
+                }
+              },
+              {
+                "name": "--sample-window",
+                "description": "duration of each scan in seconds",
+                "value": {
+                  "kind": "number"
+                }
+              },
+              {
+                "name": "--max-scans",
+                "description": "maximum number of scans to perform",
+                "value": {
+                  "kind": "number"
+                }
+              },
+              {
+                "name": "--once",
+                "description": "perform a single scan and exit"
+              },
+              {
+                "name": "--cpu-spike",
+                "description": "CPU usage percentage that constitutes a spike",
+                "value": {
+                  "kind": "number"
+                }
+              },
+              {
+                "name": "--memory-surge",
+                "description": "Memory usage percentage that constitutes a surge",
+                "value": {
+                  "kind": "number"
+                }
+              },
+              {
+                "name": "--no-clear",
+                "description": "do not clear the console between scans"
+              },
+              {
+                "name": "--require-admin",
+                "description": "Use administrative privileges to perform the scan"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

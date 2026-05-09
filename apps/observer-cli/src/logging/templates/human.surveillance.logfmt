@@ -1,0 +1,38 @@
+#task-sentinel/log-template mode=SURVEILLANCE format=human version=1
+
+[TASK SENTINEL — <mode>]
+Severity: <severity>
+Action: <action>
+Safe auto-act: <safeToAutoAct format="yes-no">
+
+Process
+  PID: <pid>
+  Parent PID: <parentPid empty="unknown">
+  Name: <executableName>
+  User: <user empty="unknown">
+  Path: <executionPath empty="unknown">
+
+Trust
+  Score: <trustScore empty="unknown">
+  Known path: <knownPath format="yes-no" empty="unknown">
+  Signed: <signed format="yes-no" empty="unknown">
+  Signature valid: <signatureValid format="yes-no" empty="unknown">
+  Signature publisher: <signaturePublisher empty="unknown">
+  Metadata publisher: <metadataPublisher empty="unknown">
+
+Network
+  Connections: <connectionCount empty="0">
+  TCP: <tcpConnectionCount empty="0">
+  Listening ports: <listeningPortCount empty="0">
+  Established: <establishedConnectionCount empty="0">
+
+Evidence
+  Suspicious flags: <suspiciousFlags join=", " empty="none">
+  Policy notes:
+  <policyNotes each="- {value}" empty="- none">
+
+Trust reasons
+  <trustReasons each="- {value}" empty="- none">
+
+Reasons
+  <reasons each="- {value}" empty="- none">

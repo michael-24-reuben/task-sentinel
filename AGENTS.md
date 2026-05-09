@@ -30,7 +30,7 @@ Only `packages/collector`, `packages/classifier`, `packages/policy-engine`, and 
 ### Data Flow
 1. **Collector** (`packages/collector/src/processCollector.ts`, `packages/collector/src/adapters/adapterContext.ts`, Windows adapter) → selects the OS adapter, samples twice `sampleWindowMs` apart, enriches raw counters into telemetry, maps `WindowsProcessRow` via `mapWindowsProcessRow.ts`, and applies `projectSnapshot()`
    - **Collection Profiles** control which fields are collected: `SURVEILLANCE_PROFILE` (minimal overhead, PID/CPU/memory only) vs `FULL_PROFILE` (all fields including command line, network, GPU)
-   - **Scan Levels** control which telemetry sections are evaluated: `FAST_SCAN` (memory, CPU, threads, handles), `STANDARD_SCAN` (above + disk, metadata), `FULL_AUDIT` (all sections including network, GPU, owner)
+   - **Scan Levels** control which telemetry sections are evaluated: `LIGHT_SCAN` (memory, CPU, threads, handles), `STANDARD_SCAN` (above + disk, metadata), `FULL_AUDIT` (all sections including network, GPU, owner)
    - **Sampling** uses two process snapshots taken `sampleWindowMs` apart (default 750ms) to compute rates (CPU %, disk I/O, network throughput)
 2. **Mapper / projector** (`packages/collector/src/mappers/mapRawProcess.ts`, `packages/collector/src/projectors/projectSnapshot.ts`) → normalizes enriched OS data into shared `ActiveProcessSnapshot` types and applies collector projections
 3. **Classifier** → enriches snapshots with vitality and deterministic behavior/resource flags
@@ -130,12 +130,12 @@ Each package exports from its `src/index.ts`. All modules use shared types:
 // Example: collector exports main class, types, adapters, and mapping helpers
 export * from './processCollector.js';  // ProcessCollector class
 export * from './types.js';              // ProcessCollectorOptions, ProcessCollectionProfile, ScriptSection, RawProcessTelemetry
-export * from './adapters/constants.js'; // SURVEILLANCE_PROFILE, FULL_PROFILE, FAST_SCAN, STANDARD_SCAN, FULL_AUDIT
+export * from './adapters/constants.js'; // SURVEILLANCE_PROFILE, FULL_PROFILE, LIGHT_SCAN, STANDARD_SCAN, FULL_AUDIT
 export * from './adapters/windows/WindowsProcessRow.js';
 export * from './adapters/windows/WindowsProcessAdapter.js';
 export * from './mappers/mapRawProcess.js';
 
-// Consumed by other packages as: import { ProcessCollector, FAST_SCAN, SURVEILLANCE_PROFILE } from '@task-sentinel/collector'
+// Consumed by other packages as: import { ProcessCollector, LIGHT_SCAN, SURVEILLANCE_PROFILE } from '@task-sentinel/collector'
 ```
 
 **Naming Convention**: Class names are PascalCase and descriptive (e.g., `ProcessCollector`, `PolicyEngine`, `ProcessClassifier`). These are the primary entry points. Constants for profiles and scan levels are UPPER_CASE and exported from `adapters/constants.ts`.
@@ -148,7 +148,7 @@ export * from './mappers/mapRawProcess.js';
 - **Event records** → `packages/shared/src/types/eventRecords.ts`
 - **Policy types** → `packages/shared/src/types/policy.ts`
 - **Collector types** → `packages/collector/src/types.ts` (ProcessCollectorOptions, RawProcessCounters, RawProcessTelemetry, ScriptSection, ProcessCollectionProfile)
-- **Collection profiles** (exported constants) → `packages/collector/src/adapters/constants.ts` (SURVEILLANCE_PROFILE, FULL_PROFILE, FAST_SCAN, STANDARD_SCAN, FULL_AUDIT)
+- **Collection profiles** (exported constants) → `packages/collector/src/adapters/constants.ts` (SURVEILLANCE_PROFILE, FULL_PROFILE, LIGHT_SCAN, STANDARD_SCAN, FULL_AUDIT)
 - **Enums** (process states, severity levels) → `packages/shared/src/constants/enums.ts`
 - **Protected processes list** → `packages/shared/src/constants/protected-processes.ts`
 
@@ -159,7 +159,7 @@ export * from './mappers/mapRawProcess.js';
 - `FULL_PROFILE`: All fields available. Includes: everything SURVEILLANCE has plus execution path, command line, user, network, GPU, disk I/O, metadata/publisher info.
 
 **Scan Levels Explained** (control which telemetry sections are collected):
-- `FAST_SCAN`: memory, CPU, threads, handles
+- `LIGHT_SCAN`: memory, CPU, threads, handles
 - `STANDARD_SCAN`: above + disk, CIM, metadata
 - `FULL_AUDIT`: all sections including network, GPU, owner info
 
@@ -209,7 +209,7 @@ new ProcessCollector({
 
 ### Bootstrap Flow
 The observer CLI follows a specific bootstrap pattern:
-1. **Parse CLI args** → `parseArgs(process.argv.slice(2))` returns strongly-typed `CliOptions`
+1. **Parse CLI args** → `resolveRuntimeArgs(process.argv.slice(2))` returns strongly-typed `CliOptions`
 2. **Initialize collector** → `new ProcessCollector({ sampleWindowMs, logicalCpuCount, profile })`
 3. **Initialize rules ledger** → Seed in-memory `UserDecisionRule[]` in `apps/observer-cli/src/main.ts`; SQL ledger to be added later
 4. **Validate OS privileges** → `await initAccessPrivilegeValidator()` checks if running as administrator; non-admin mode warns and continues by default, but `--require-admin` aborts startup before collection begins
@@ -369,7 +369,7 @@ The `/issues` directory stores project issues and decision records using a struc
 - **Flat ESLint config is new**: Don't mix with legacy `.eslintrc` files; use flat config everywhere
 - **Vite HMR requires React Refresh plugin**: Ensure `@vitejs/plugin-react` is active and ESLint plugin configured
 - **Observer callback registration**: Register `onSnapshotMapped()` callbacks **outside** the scan loop to avoid duplicate listener accumulation. Callbacks fire once per process per scan.
-- **Profiles vs Scan Levels are orthogonal**: `profile` (SURVEILLANCE/FULL) controls *which* fields are collected; `scanLevel` (FAST/STANDARD/FULL) controls *which* telemetry sections are evaluated. Both are independent. Using `--fast` shorthand sets both to minimal (SURVEILLANCE + FAST_SCAN).
+- **Profiles vs Scan Levels are orthogonal**: `profile` (SURVEILLANCE/FULL) controls *which* fields are collected; `scanLevel` (FAST/STANDARD/FULL) controls *which* telemetry sections are evaluated. Both are independent. Using `--fast` shorthand sets both to minimal (SURVEILLANCE + LIGHT_SCAN).
 - **Sampling window affects reactivity**: Default `sampleWindowMs: 750` means 750ms between first and second snapshot for rate calculation. Lower values are faster but noisier; higher values are smoother but lag behind real-time changes.
 - **Observer docs are stale**: `docs/scripts/OBSERVER.md` still references older commands/entrypoints; the current runner is `npm run dev:observer-cli`, the package bin is `task-sentinel-observer`, and the CLI entrypoint is `apps/observer-cli/src/main.ts`
 - **Windows adapter is not portable**: Process collection uses Windows WMI/CIM APIs; macOS/Linux will need separate adapters

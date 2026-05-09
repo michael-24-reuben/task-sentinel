@@ -1,0 +1,29 @@
+#task-sentinel/log-template mode=LIGHT format=human version=1
+
+[TASK SENTINEL — <mode>]
+Severity: <severity>
+Action: <action>
+Safe auto-act: <safeToAutoAct format="yes-no">
+
+Process
+  PID: <pid>
+  Name: <executableName>
+  State: <state optional="true">
+
+Telemetry
+  CPU: <cpuPercent format="fixed:2" suffix="%">
+  Memory: <memoryMb format="fixed:2" suffix=" MB">
+  Threads: <threads>
+  Handles: <handles>
+
+Classification
+  Flags: <activeFlags join=", " empty="none">
+
+Events
+  <events each="- {value}" empty="- none">
+
+Rules
+  Matched: <matchedRuleIds join=", " empty="none">
+
+Reasons
+  <reasons each="- {value}" empty="- none">

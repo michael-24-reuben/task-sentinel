@@ -56,7 +56,7 @@ export function mapWindowsProcessRow(row: WindowsProcessRow): RawProcess {
 
             gpuUsagePercent: 0,
 
-            cpuPercent: n(row.CPU),
+            cpuPercent: n(row.CpuPercent),
             memoryMb: workingSetMb,
             threads: threadCount,
             handles: handleCount,

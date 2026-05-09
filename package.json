@@ -16,9 +16,11 @@
     "typecheck": "npm --workspaces run typecheck",
     "predev:observer": "npm run build:observer",
 
-    "dev:test": "tsx scripts/dev-test.ts",
-    "dev:test-process-rows": "cls && tsx packages/collector/src/get-process-rows.test.ts",
-    "dev:observer-cli": "cls && tsx apps/observer-cli/src/main.ts --interval=200"
+    "dev:observer-cli": "cls && tsx apps/observer-cli/src/main.ts --interval=200",
+    "task-sentinel": "tsx apps/observer-cli/src/main.ts"
+  },
+  "bin": {
+    "task-sentinel": "apps/observer-cli/src/main.ts"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",

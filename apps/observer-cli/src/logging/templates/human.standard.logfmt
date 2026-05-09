@@ -1,0 +1,35 @@
+#task-sentinel/log-template mode=STANDARD format=human version=1
+
+[TASK SENTINEL — <mode>]
+Severity: <severity>
+Action: <action>
+Safe auto-act: <safeToAutoAct format="yes-no">
+
+Process
+  PID: <pid>
+  Parent PID: <parentPid empty="unknown">
+  Name: <executableName>
+  State: <state optional="true">
+  Path: <executionPath empty="unknown">
+
+Telemetry
+  CPU: <cpuPercent format="fixed:2" suffix="%">
+  Memory: <memoryMb format="fixed:2" suffix=" MB">
+  Disk/sec: <totalBytesPerSecond format="fixed:0" suffix=" B/s">
+  Network/sec: <networkTotalBytesPerSecond format="fixed:0" suffix=" B/s">
+  Connections: <connectionCount empty="0">
+
+Classification
+  Vitality: <vitality empty="unknown">
+  Domain: <domain empty="unknown">
+  Flags: <activeFlags join=", " empty="none">
+
+Window
+  Visible: <hasVisibleWindow format="yes-no" empty="unknown">
+  Title: <title optional="true">
+
+Events
+  <events each="- {value}" empty="- none">
+
+Reasons
+  <reasons each="- {value}" empty="- none">

@@ -31,11 +31,8 @@ export function approveProcessCollectionFields(
 
 /**
  * Cheap identity + core telemetry profile for normal observer scans.
- *
- * This should align with `STANDARD_SCAN`, not `FAST_SCAN`: it includes enough
- * process context to classify rows, while avoiding heavier security/deep fields.
  */
-export const FAST_PROFILE: ProcessCollectionProfile =
+export const LIGHT_PROFILE: ProcessCollectionProfile =
     approveProcessCollectionFields([
         'include-cpu',
         'include-memory',
@@ -45,9 +42,6 @@ export const FAST_PROFILE: ProcessCollectionProfile =
 
 /**
  * Default observer profile for normal process classification.
- *
- * Includes identity, command context, and cheap live counters. Avoids heavier
- * trust, owner, network, disk, and deep inspection fields unless requested.
  */
 export const STANDARD_PROFILE: ProcessCollectionProfile =
     approveProcessCollectionFields([
@@ -78,9 +72,6 @@ export const STANDARD_PROFILE: ProcessCollectionProfile =
 
 /**
  * Security-oriented profile for unknown, suspicious, or policy-relevant rows.
- *
- * Adds ownership, trust/security signals, network/disk activity, and visible
- * window context. Use at a lower frequency than the standard profile.
  */
 export const SURVEILLANCE_PROFILE: ProcessCollectionProfile =
     approveProcessCollectionFields([
@@ -115,9 +106,6 @@ export const SURVEILLANCE_PROFILE: ProcessCollectionProfile =
 
 /**
  * Enables every collection field supported by the script adapter.
- *
- * Intended for full audits, manual debugging, or suspicious-process escalation.
- * Do not use for high-frequency polling.
  */
 export const FULL_PROFILE: ProcessCollectionProfile = approveProcessCollectionFields("include-all");
 
@@ -134,7 +122,7 @@ export type ScriptApproval = (section: ScriptSection) => boolean;
  * Keep this cheap: only fields needed for live table refresh,
  * spike detection, and basic resource heuristics.
  */
-export const FAST_SCAN: ScriptSection[] = [
+export const LIGHT_SCAN: ScriptSection[] = [
     'cpu',
     'memory',
     'threads',

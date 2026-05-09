@@ -4,6 +4,7 @@
     { "path": "./packages/shared" },
     { "path": "./packages/collector" },
     { "path": "./packages/classifier" },
+    { "path": "./packages/ledger" },
     { "path": "./packages/policy-engine" },
     { "path": "./apps/desktop" },
     { "path": "./apps/observer-cli" }

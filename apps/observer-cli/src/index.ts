@@ -1,2 +1,4 @@
-export * from './observer.js';
-export * from './cliOptions.js';
+export * from './runtime/observer.js';
+export * from './types/cliOptions.js';
+export {ObserverRuntimeConfig} from "./types/observerRuntime.js";
+export {ObserverRuntimeOptions} from "./types/observerRuntime.js";
