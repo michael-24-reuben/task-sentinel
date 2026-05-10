@@ -44,8 +44,7 @@ const PROFILE_FIELD_BY_ALIAS = Object.fromEntries(
 
 export function resolveProfileField(fieldOrAlias: ProcessCollectionProfileField | ProcessCollectionProfileAlias,): ProcessCollectionProfileField {
     return (
-        PROFILE_FIELD_BY_ALIAS[fieldOrAlias as ProcessCollectionProfileAlias] ??
-        fieldOrAlias
+        PROFILE_FIELD_BY_ALIAS[fieldOrAlias as ProcessCollectionProfileAlias] ?? fieldOrAlias
     ) as ProcessCollectionProfileField;
 }
 

@@ -23,20 +23,22 @@ packages/
 └── shared/         → Enums, types, constants for all modules
 ```
 
-Only `packages/collector`, `packages/classifier`, `packages/policy-engine`, and `packages/shared` currently have active source inside `packages/`; `apps/observer-cli` is also a first-class runtime package. The other package folders are placeholders.
+Only `packages/collector`, `packages/classifier`, `packages/policy-engine`, `packages/cli-completion`, and `packages/shared` currently have active source inside `packages/`; `apps/observer-cli` is also a first-class runtime package. The other package folders are placeholders.
+
+**CLI Completion Package** (`packages/cli-completion`): Provides a reusable shell completion engine for generating shell completion suggestions based on a completion specification JSON file. Supports multiple sequence types, nested groups, value completions, prefix filtering, and PowerShell script generation.
 
 `apps/observer-cli` now has its own package, bin entry, and build/typecheck scripts; `src/main.ts` parses CLI args, seeds in-memory user rules, constructs `ProcessCollector`, and delegates to `runObserver()`.
 
 ### Data Flow
 1. **Collector** (`packages/collector/src/processCollector.ts`, `packages/collector/src/adapters/adapterContext.ts`, Windows adapter) → selects the OS adapter, samples twice `sampleWindowMs` apart, enriches raw counters into telemetry, maps `WindowsProcessRow` via `mapWindowsProcessRow.ts`, and applies `projectSnapshot()`
-   - **Collection Profiles** control which fields are collected: `SURVEILLANCE_PROFILE` (minimal overhead, PID/CPU/memory only) vs `FULL_PROFILE` (all fields including command line, network, GPU)
-   - **Scan Levels** control which telemetry sections are evaluated: `LIGHT_SCAN` (memory, CPU, threads, handles), `STANDARD_SCAN` (above + disk, metadata), `FULL_AUDIT` (all sections including network, GPU, owner)
+   - **Collection Profiles** control which fields are collected: `LIGHT_PROFILE` (CPU, memory, threads, handles only) through `STANDARD_PROFILE`, `SURVEILLANCE_PROFILE`, to `FULL_PROFILE` (all fields including command line, network, GPU)
+   - **Scan Levels** control which telemetry sections are evaluated: `LIGHT_SCAN` (cpu, memory, threads, handles), `STANDARD_SCAN` (above + disk, network, lifecycle, window), `SURVEILLANCE_SCAN` (above + user, owner, security), `FULL_AUDIT` (all sections including gpu, memory-deep, network-deep)
    - **Sampling** uses two process snapshots taken `sampleWindowMs` apart (default 750ms) to compute rates (CPU %, disk I/O, network throughput)
 2. **Mapper / projector** (`packages/collector/src/mappers/mapRawProcess.ts`, `packages/collector/src/projectors/projectSnapshot.ts`) → normalizes enriched OS data into shared `ActiveProcessSnapshot` types and applies collector projections
 3. **Classifier** → enriches snapshots with vitality and deterministic behavior/resource flags
 4. **Policy Engine** → `evaluateProcessScanDiff()` produces stateful scan-diff evaluations with restart/noise suppression, then `PolicyEngine` applies user decision rules, safety boundaries, and decision-matrix outcomes (including blocking or downgrading `AUTO_KILL`)
 5. **Logging / smoke tests** (`packages/policy-engine/src/logging/PolicyLogger.ts`, `scripts/dev-test.ts`) → manual harnesses around the scan-diff pipeline
-6. **Observer CLI** (`apps/observer-cli/src/main.ts`, `apps/observer-cli/src/observer.ts`, `apps/observer-cli/src/cliOptions.ts`, `apps/observer-cli/src/index.ts`) → runs continuous scans, classifies each snapshot, evaluates scan diffs, applies policy decisions, and writes debugging output to `apps/observer-cli/src/result.json`
+6. **Observer CLI** (`apps/observer-cli/src/main.ts`, `apps/observer-cli/src/runtime/observer.ts`, `apps/observer-cli/src/types/cliOptions.ts`) → runs continuous scans, classifies each snapshot, evaluates scan diffs, applies policy decisions, and writes debugging output to `.out/` directory with structured logs
 7. **Desktop UI** (`apps/desktop/src/App.tsx`) → still the default Vite scaffold and not yet wired into the pipeline
 
 **Key Insight**: Modules use shared types from `packages/shared` to maintain contract consistency. Each package is independently testable but tightly integrated through the pipeline.
@@ -67,34 +69,48 @@ npm --prefix apps/observer-cli run typecheck # Type-check the observer package
 ```
 
 #### Observer CLI Options
-The observer CLI (`npm run dev:observer-cli`) supports configurable collection profiles and scan levels:
+The observer CLI (`npm run dev:observer-cli`) supports configurable collection profiles, scan levels, and mode shortcuts:
 ```bash
-# Profile-based collection patterns (e.g., --profile=SURVEILLANCE or --profile=FULL)
-npm run dev:observer-cli -- --profile=SURVEILLANCE  # Lightweight: PID, CPU, memory, threads, handles only
-npm run dev:observer-cli -- --profile=FULL          # Complete: all fields (executionPath, commandLine, network, GPU, etc.)
+# Mode shortcuts (apply both profile and scan level in one flag)
+npm run dev:observer-cli -- --LIGHT       # LIGHT_PROFILE + LIGHT_SCAN (minimal: PID, CPU, memory, threads, handles)
+npm run dev:observer-cli -- --STANDARD    # STANDARD_PROFILE + STANDARD_SCAN (normal observer mode)
+npm run dev:observer-cli -- --SURVEILLANCE # SURVEILLANCE_PROFILE + SURVEILLANCE_SCAN (security-oriented)
+npm run dev:observer-cli -- --FULL        # FULL_PROFILE + FULL_AUDIT (complete inspection)
 
-# Scan levels control which telemetry sections are collected (e.g., --scan-level=FAST or --scan-level=FULL)
-npm run dev:observer-cli -- --scan-level=FAST       # Fast: memory, CPU, threads, handles
-npm run dev:observer-cli -- --scan-level=STANDARD   # Standard: above + disk, CIM, metadata
-npm run dev:observer-cli -- --scan-level=FULL       # Full audit: all sections (network, GPU, owner, etc.)
+# Profile-based collection patterns (independent from scan level)
+npm run dev:observer-cli -- --profile=LIGHT          # Minimal overhead profile
+npm run dev:observer-cli -- --profile=STANDARD       # Default observer profile
+npm run dev:observer-cli -- --profile=SURVEILLANCE   # Security-oriented fields
+npm run dev:observer-cli -- --profile=FULL           # All fields (executionPath, commandLine, network, GPU, etc.)
+
+# Scan levels control which telemetry sections are collected
+npm run dev:observer-cli -- --scan-level=LIGHT       # Light: memory, CPU, threads, handles
+npm run dev:observer-cli -- --scan-level=STANDARD    # Standard: above + disk, CIM, metadata
+npm run dev:observer-cli -- --scan-level=SURVEILLANCE # Surveillance: above + user, owner, security
+npm run dev:observer-cli -- --scan-level=FULL        # Full audit: all sections (network, GPU, owner, etc.)
 
 # Scan cadence and limits
-npm run dev:observer-cli -- --once                  # Run one scan then exit
-npm run dev:observer-cli -- --fast                  # Shortcut: SURVEILLANCE profile + FAST scan level
-npm run dev:observer-cli -- --interval=5000         # Scan interval in milliseconds (default: 5000)
-npm run dev:observer-cli -- --sample-window=750     # Time window between comparison samples (default: 750)
-npm run dev:observer-cli -- --max-scans=10          # Stop after N scans
-npm run dev:observer-cli -- --no-clear              # Keep output on screen (don't clear between scans)
+npm run dev:observer-cli -- --once                   # Run one scan then exit
+npm run dev:observer-cli -- --interval=5000          # Scan interval in milliseconds (default: 5000)
+npm run dev:observer-cli -- --sample-window=750      # Time window between comparison samples (default: 750)
+npm run dev:observer-cli -- --max-scans=10           # Stop after N scans
+npm run dev:observer-cli -- --no-clear               # Keep output on screen (don't clear between scans)
 
 # Threshold tuning
-npm run dev:observer-cli -- --cpu-spike=25          # CPU surge threshold % to flag
-npm run dev:observer-cli -- --memory-surge=300      # Memory surge threshold MB to flag
+npm run dev:observer-cli -- --cpu-spike=25           # CPU surge threshold % to flag
+npm run dev:observer-cli -- --memory-surge=300       # Memory surge threshold MB to flag
 
 # Privilege validation
-npm run dev:observer-cli -- --require-admin         # Require administrator privileges (abort if not running as admin)
+npm run dev:observer-cli -- --require-admin          # Require administrator privileges (abort if not running as admin)
 
-# Example: Fast surveillance every 8 seconds with 10 max scans
-npm run dev:observer-cli -- --fast --interval=8000 --max-scans=10
+# Logging and dispatch
+npm run dev:observer-cli -- --interval=200           # Combined with other options; console output enabled by default
+
+# Example: Standard observer every 8 seconds with 10 max scans
+npm run dev:observer-cli -- --STANDARD --interval=8000 --max-scans=10
+
+# Example: Surveillance with custom fields
+npm run dev:observer-cli -- --profile=SURVEILLANCE --scan-level=identity,resources,security
 ```
 
 ### Build Pipeline for Desktop
@@ -109,8 +125,8 @@ The observer CLI has its own package-level build/typecheck pipeline in `apps/obs
 ### Debugging & Testing
 - **Desktop**: Open `http://localhost:5173` when running `npm run dev` (Vite default)
 - **Pipeline smoke test**: `npm run dev:test` runs `scripts/dev-test.ts`, a legacy/manual harness around the collector → classifier → diff pipeline
-- **Live observer loop**: `npm run dev:observer-cli -- --fast` runs the observer CLI via `apps/observer-cli/src/main.ts`. Entry point is `main()` which parses CLI args, seeds in-memory user decision rules, creates a `ProcessCollector`, and delegates to `runObserver()` in `observer.ts`.
-  - **Observer Runtime** (`runObserver()` in `apps/observer-cli/src/observer.ts`): Handles the continuous scanning loop, registration of snapshot classification callbacks, scan-diff tracking, `evaluateProcessScanDiff()` state, and `PolicyEngine.evaluateMany()` policy application. Processes are keyed by `pid::executionPath` for diff detection across scans. Window-based limits (--max-scans) terminate the loop; zero maxScans means infinite scanning until manual interruption.
+- **Live observer loop**: `npm run dev:observer-cli -- --LIGHT` runs the observer CLI via `apps/observer-cli/src/main.ts`. Entry point is `main()` which parses CLI args via `resolveRuntimeArgs()`, seeds in-memory user decision rules, creates a `ProcessCollector`, and delegates to `runObserver()` in `runtime/observer.ts`.
+  - **Observer Runtime** (`runObserver()` in `apps/observer-cli/src/runtime/observer.ts`): Handles the continuous scanning loop, registration of snapshot classification callbacks, scan-diff tracking, `evaluateProcessScanDiff()` state, and `PolicyEngine.evaluateMany()` policy application. Processes are keyed by `pid::executionPath` for diff detection across scans. Window-based limits (--max-scans) terminate the loop; zero maxScans means infinite scanning until manual interruption. Integrates with `@task-sentinel/ledger` for log template rendering using `.logfmt` templates (human.light.logfmt, human.standard.logfmt, human.surveillance.logfmt, human.full.logfmt).
 - **Package modules**: No formal test framework is configured yet; use the root observer runner and `scripts/dev-test.ts` as the current manual harnesses
 - **Type safety**: Run `npm run lint` and `npm run typecheck` to catch ESLint and compiler issues before commit
 
@@ -130,7 +146,7 @@ Each package exports from its `src/index.ts`. All modules use shared types:
 // Example: collector exports main class, types, adapters, and mapping helpers
 export * from './processCollector.js';  // ProcessCollector class
 export * from './types.js';              // ProcessCollectorOptions, ProcessCollectionProfile, ScriptSection, RawProcessTelemetry
-export * from './adapters/constants.js'; // SURVEILLANCE_PROFILE, FULL_PROFILE, LIGHT_SCAN, STANDARD_SCAN, FULL_AUDIT
+export * from './adapters/constants.js'; // LIGHT_PROFILE, STANDARD_PROFILE, SURVEILLANCE_PROFILE, FULL_PROFILE, LIGHT_SCAN, STANDARD_SCAN, SURVEILLANCE_SCAN, FULL_AUDIT
 export * from './adapters/windows/WindowsProcessRow.js';
 export * from './adapters/windows/WindowsProcessAdapter.js';
 export * from './mappers/mapRawProcess.js';
@@ -148,20 +164,23 @@ export * from './mappers/mapRawProcess.js';
 - **Event records** → `packages/shared/src/types/eventRecords.ts`
 - **Policy types** → `packages/shared/src/types/policy.ts`
 - **Collector types** → `packages/collector/src/types.ts` (ProcessCollectorOptions, RawProcessCounters, RawProcessTelemetry, ScriptSection, ProcessCollectionProfile)
-- **Collection profiles** (exported constants) → `packages/collector/src/adapters/constants.ts` (SURVEILLANCE_PROFILE, FULL_PROFILE, LIGHT_SCAN, STANDARD_SCAN, FULL_AUDIT)
+**Collection profiles** (exported constants) → `packages/collector/src/adapters/constants.ts` (LIGHT_PROFILE, STANDARD_PROFILE, SURVEILLANCE_PROFILE, FULL_PROFILE, LIGHT_SCAN, STANDARD_SCAN, SURVEILLANCE_SCAN, FULL_AUDIT)
 - **Enums** (process states, severity levels) → `packages/shared/src/constants/enums.ts`
 - **Protected processes list** → `packages/shared/src/constants/protected-processes.ts`
 
 **Why shared**: Prevents circular dependencies and ensures all modules speak the same language (e.g., `ProcessState.RUNNING`, `Severity.CRITICAL`).
 
-**Collection Profiles Explained**:
-- `SURVEILLANCE_PROFILE`: Minimal overhead. Includes: parent PID, CPU, memory, threads, handles. Excludes: execution path, command line, network, GPU, disk I/O.
-- `FULL_PROFILE`: All fields available. Includes: everything SURVEILLANCE has plus execution path, command line, user, network, GPU, disk I/O, metadata/publisher info.
+**Collection Profiles Explained**: 
+- `LIGHT_PROFILE`: PID, CPU, memory, threads, handles only
+- `STANDARD_PROFILE`: Above + parent PID, execution path, command line, disk, network, lifecycle, window, CIM
+- `SURVEILLANCE_PROFILE`: Above + user, owner, metadata/publisher, security context
+- `FULL_PROFILE`: All available fields including GPU, deep inspection levels, all metadata
 
 **Scan Levels Explained** (control which telemetry sections are collected):
-- `LIGHT_SCAN`: memory, CPU, threads, handles
-- `STANDARD_SCAN`: above + disk, CIM, metadata
-- `FULL_AUDIT`: all sections including network, GPU, owner info
+- `LIGHT_SCAN`: cpu, memory, threads, handles (minimal telemetry)
+- `STANDARD_SCAN`: Above + parent-pid, execution-path, command-line, cim, disk, network, lifecycle, window
+- `SURVEILLANCE_SCAN`: Above + user, owner, metadata-publisher, security
+- `FULL_AUDIT`: All sections including gpu, priority, memory-deep, disk-deep, network-deep
 
 ### Windows Integration
 - **Main OS dependency**: `Windows processes, CPU, RAM, network` collection
@@ -176,7 +195,7 @@ The `ProcessCollector` accepts a configuration object controlling collection beh
 new ProcessCollector({
     sampleWindowMs?: number,      // Time between two samples for delta calculation (CPU %, rates). Default: 750ms. Lower = faster/reactive, higher = smoother/less CPU overhead
     logicalCpuCount?: number,     // Number of logical CPU cores for CPU % normalization. Auto-detected if omitted
-    profile?: ProcessCollectionProfile,  // SURVEILLANCE_PROFILE (minimal) or FULL_PROFILE (all fields)
+    profile?: ProcessCollectionProfile,  // LIGHT_PROFILE, STANDARD_PROFILE, SURVEILLANCE_PROFILE, or FULL_PROFILE
     projection?: SnapshotProjection,     // Optional field filtering (omit commandLine, trust signals, etc. for privacy/performance)
 });
 ```
@@ -268,10 +287,10 @@ Use npm workspaces; local package dependencies in `packages/*` are declared with
 - Uses workspace package dependencies for `@task-sentinel/collector`, `@task-sentinel/classifier`, `@task-sentinel/policy-engine`, and `@task-sentinel/shared`
 - **Scripts**: `dev`, `build`, `typecheck`, `start`, `demo`, and `fast` live in the package manifest
 - **Entrypoint**: `apps/observer-cli/src/main.ts` exports `main()` async function (CLI parsing & bootstrap)
-- **Runtime**: `apps/observer-cli/src/observer.ts` exports `runObserver()` which orchestrates the scan loop
-- **CLI Options**: `apps/observer-cli/src/cliOptions.ts` defines `CliOptions` interface and `DEFAULT_OPTIONS`
-- Exposable as bin `task-sentinel-observer` from `dist/main.js`
-- Supports profiles (`--profile=SURVEILLANCE|FULL`), scan levels (`--scan-level=FAST|STANDARD|FULL`), scan limits (`--once`, `--max-scans`), and tuning (`--interval`, `--cpu-spike`, `--memory-surge`, `--sample-window`)
+- **Runtime**: `apps/observer-cli/src/runtime/observer.ts` exports `runObserver()` which orchestrates the scan loop
+- **CLI Options**: `apps/observer-cli/src/types/cliOptions.ts` defines `CliOptions` interface and `DEFAULT_OPTIONS`
+- Exposes bin entrypoint from `dist/main.js`
+- Supports mode shortcuts (`--LIGHT|STANDARD|SURVEILLANCE|FULL`), separate profiles (`--profile=LIGHT|STANDARD|SURVEILLANCE|FULL`), separate scan levels (`--scan-level=LIGHT|STANDARD|SURVEILLANCE|FULL`), scan limits (`--once`, `--max-scans`), and tuning (`--interval`, `--cpu-spike`, `--memory-surge`, `--sample-window`)
 - **User Decision Rules**: Seeded in-memory rules in `apps/observer-cli/src/main.ts`; SQL ledger backend to be added later
 
 ### External Dependencies (Currently Minimal)
@@ -287,23 +306,28 @@ Use npm workspaces; local package dependencies in `packages/*` are declared with
 - `docs/SECURITY_MODEL.md` – threat model & controls (currently empty; critical for policy engine)
 - `README.md` – command reference and high-level structure
 - `scripts/dev-test.ts` – legacy/manual smoke-test harness around the collector → classifier → diff pipeline
-- `scripts/dev-observer-cli.ts` – alt root-level observer runner (uses `@task-sentinel/observer-cli` instead of direct main.ts)
-- `apps/observer-cli/src/main.ts` – CLI entrypoint, argument parsing, collector initialization
-- `apps/observer-cli/src/observer.ts` – observer runtime loop, scan-diff state, classification callbacks, policy evaluation
-- `apps/observer-cli/src/cliOptions.ts` – CLI option interface and defaults
-- `apps/observer-cli/src/index.ts` – public exports for observer-cli package (observer.ts + cliOptions.ts)
+- `apps/observer-cli/src/main.ts` – CLI entrypoint, rule seeding, event callback hook integration
+- `apps/observer-cli/src/args/resolveRuntimeArgs.ts` – Argument parsing with CliArgStream and mode resolution
+- `apps/observer-cli/src/cli/CliArgStream.ts` – Low-level stateful argument stream with blacklist support
+- `apps/observer-cli/src/commands/completionCommand.ts` – Shell completion command orchestration
+- `apps/observer-cli/src/runtime/observer.ts` – Core observer loop, scan-diff state, classification callbacks, policy evaluation, log template rendering
+- `apps/observer-cli/src/types/cliOptions.ts` – CLI option interface and defaults
+- `apps/observer-cli/src/types/observerRuntime.ts` – Observer runtime config and options interface
+- `apps/observer-cli/src/logging/templates/` – Mode-specific `.logfmt` templates for policy evaluation rendering (human.light.logfmt, human.standard.logfmt, human.surveillance.logfmt, human.full.logfmt)
+- `packages/cli-completion/` – Reusable shell completion engine for generating completion suggestions, supporting nested groups, value completions, prefix filtering, and PowerShell script generation
 - `apps/desktop/src/App.tsx` – default Vite desktop scaffold
 - `packages/collector/src/adapters/windows/WindowsProcessAdapter.ts` – Windows WMI/CIM adapter
 - `packages/collector/src/adapters/windows/WindowsProcessRow.ts` – raw Windows process counter structure
 
-### Issue Tracking
-The `/issues` directory stores project issues and decision records using a structured format:
+### Engineer Communication & Decision Tracking
+The `architect/` directory stores engineering records, plans, investigations, and decision records using a structured format:
 - **Naming convention**: `YYYY-MM-DD-short-kebab-title` (e.g., `2026-05-04-json-window-title-escape-crash`)
-- **Structure**: Each issue folder contains markdown files documenting the problem, work, and resolution
-  - `pending/` – Unresolved issues with active work
-  - `resolved/` – Completed issues with fix records and verification
-- **Reference**: `issues/about.md` documents the full file structure and formatting conventions for issues
-- **Purpose**: Provides agents with context for debugging, fix verification, and decision tracking without polluting the repository root
+- **Status folders**: `pending/` (planned), `active/` (in progress), `blocked/` (paused), `resolved/` (completed), `archived/` (obsolete)
+- **File roles**: `meta.json` (machine-readable metadata), `brief.md` (core statement), `plan.md` (structure), `todo.md` (checklist), `context.md` (background), `notes.md` (investigation scratchpad), `assessment.md` (diagnosis), `fixes.md` (resolution), `verification.md` (proof), `summary.md` (handoff)
+- **Reference**: `architect/README.md` documents full conventions, templates, lifecycle rules, and tagging guidelines
+- **Purpose**: Provides agents and humans with resumable context for work, decisions, and investigations without needing chat history
+
+Key tags for agent searches: `collector`, `classifier`, `policy-engine`, `cli`, `logging`, `ui`, `shared-types`, `bug`, `prd`, `design`, `windows`, `powershell`
 
 ---
 
@@ -345,21 +369,22 @@ The `/issues` directory stores project issues and decision records using a struc
 
 ## Quick Reference
 
-| What                          | Where                        | Command                                               |
-|-------------------------------|------------------------------|-------------------------------------------------------|
-| Start dev server              | `apps/desktop`               | `npm run dev`                                         |
-| Build library packages        | `packages/`                  | `npm run build:packages`                              |
-| Build observer CLI app        | `apps/observer-cli`          | `npm run build:observer`                              |
-| Build desktop app             | `apps/desktop`               | `npm run build:desktop`                               |
-| Build for production          | `apps/desktop`               | `npm run build`                                       |
-| Type check workspaces         | `npm` (root)                 | `npm run typecheck`                                   |
-| Type check + bundle           | `npm` (root)                 | `npm run build`                                       |
-| Lint code                     | `npm` (root)                 | `npm run lint`                                        |
-| Run legacy pipeline harness   | `scripts/dev-test.ts`        | `npm run dev:test`                                    |
-| Run live observer CLI         | `scripts/dev-observer-cli.ts`| `npm run dev:observer-cli -- --fast`                  |
-| Add new package               | `apps/` / `packages/`        | Create folder under a workspace glob; it is picked up automatically |
-| Define shared type            | `packages/shared/src/types/` | Add `.ts` file and export from `index.ts`             |
-| Access shared types elsewhere | any package                  | `import { SomeType } from '@task-sentinel/shared'`    |
+| What                          | Where                        | Command                                                                  |
+|-------------------------------|------------------------------|--------------------------------------------------------------------------|
+| Start dev server              | `apps/desktop`               | `npm run dev`                                                            |
+| Build library packages        | `packages/`                  | `npm run build:packages`                                                 |
+| Build observer CLI app        | `apps/observer-cli`          | `npm run build:observer`                                                 |
+| Build desktop app             | `apps/desktop`               | `npm run build:desktop`                                                  |
+| Build for production          | `apps/desktop`               | `npm run build`                                                          |
+| Type check workspaces         | `npm` (root)                 | `npm run typecheck`                                                      |
+| Type check + bundle           | `npm` (root)                 | `npm run build`                                                          |
+| Lint code                     | `npm` (root)                 | `npm run lint`                                                           |
+| Run live observer CLI         | `apps/observer-cli`          | `npm run dev:observer-cli -- --LIGHT`                                    |
+| Run with STANDARD mode        | `apps/observer-cli`          | `npm run dev:observer-cli -- --STANDARD`                                 |
+| Run with custom scan level    | `apps/observer-cli`          | `npm run dev:observer-cli -- --profile=FULL --scan-level=identity,trust` |
+| Add new package               | `apps/` / `packages/`        | Create folder under a workspace glob; it is picked up automatically      |
+| Define shared type            | `packages/shared/src/types/` | Add `.ts` file and export from `index.ts`                                |
+| Access shared types elsewhere | any package                  | `import { SomeType } from '@task-sentinel/shared'`                       |
 
 ---
 
@@ -369,11 +394,12 @@ The `/issues` directory stores project issues and decision records using a struc
 - **Flat ESLint config is new**: Don't mix with legacy `.eslintrc` files; use flat config everywhere
 - **Vite HMR requires React Refresh plugin**: Ensure `@vitejs/plugin-react` is active and ESLint plugin configured
 - **Observer callback registration**: Register `onSnapshotMapped()` callbacks **outside** the scan loop to avoid duplicate listener accumulation. Callbacks fire once per process per scan.
-- **Profiles vs Scan Levels are orthogonal**: `profile` (SURVEILLANCE/FULL) controls *which* fields are collected; `scanLevel` (FAST/STANDARD/FULL) controls *which* telemetry sections are evaluated. Both are independent. Using `--fast` shorthand sets both to minimal (SURVEILLANCE + LIGHT_SCAN).
+- **Profiles vs Scan Levels are orthogonal**: `profile` (LIGHT/STANDARD/SURVEILLANCE/FULL) controls *which* fields are collected by the adapter; `scanLevel` (LIGHT/STANDARD/SURVEILLANCE/FULL) controls *which* telemetry sections are processed. Both are independent. Mode shortcuts like `--LIGHT` set both to matching levels. Custom combinations are allowed: `--profile=SURVEILLANCE --scan-level=LIGHT`.
 - **Sampling window affects reactivity**: Default `sampleWindowMs: 750` means 750ms between first and second snapshot for rate calculation. Lower values are faster but noisier; higher values are smoother but lag behind real-time changes.
-- **Observer docs are stale**: `docs/scripts/OBSERVER.md` still references older commands/entrypoints; the current runner is `npm run dev:observer-cli`, the package bin is `task-sentinel-observer`, and the CLI entrypoint is `apps/observer-cli/src/main.ts`
+- **Log template rendering**: Observer output is rendered via `.logfmt` templates loaded from disk. Each mode has a dedicated template (human.light.logfmt, etc.). Templates use flattened field selectors and support conditionals, formatting, and escaping. Raw policy evaluation records are stored separately as JSONL for audit/debug.
 - **Windows adapter is not portable**: Process collection uses Windows WMI/CIM APIs; macOS/Linux will need separate adapters
 - **Shared types are the contract source**: `packages/shared` owns schemas, enums, shared types, and small helpers such as `ProcessSnapshotStore`; keep collector/policy runtime logic in their owning packages
 - **User decision rules are in-memory**: Current bootstrap seeds `UserDecisionRule[]` in `apps/observer-cli/src/main.ts`. SQL-backed ledger integration is planned but not yet implemented; no persistence between restarts.
-- **Admin privileges affect visibility**: Running without administrator privileges reduces process visibility (some processes may be hidden, command lines not accessible, some telemetry unavailable). The `--require-admin` flag is strict: if the observer is not elevated, startup aborts instead of continuing in a degraded state.
+- **Mode shortcuts vs separate options**: Mode flags like `--LIGHT`, `--STANDARD`, `--SURVEILLANCE`, `--FULL` set both profile and scan level at once. For fine-grained control, use `--profile=<name>` and `--scan-level=<level>` separately. First-provided option wins; conflicting later options are blacklisted.
+- **CLI argument parsing**: The `CliArgStream` class handles stateful argument consumption with a blacklist mechanism to prevent conflicting options (e.g., `--once` blacklists `--max-scans`). Reserved for future commands: `logs`, `completion` (shell infrastructure underway).
 

@@ -1,0 +1,41 @@
+{
+  "id": "2026-05-05-windows-adapter-sha256-shape-mismatch",
+  "title": "Windows Adapter SHA256 Shape Mismatch",
+  "status": "resolved",
+  "createdAt": "2026-05-05T04:52:18.5206222-04:00",
+  "activatedAt": null,
+  "resolvedAt": "2026-05-05T06:25:06.8332198-04:00",
+  "archivedAt": null,
+  "updatedAt": "2026-05-07T23:03:57.8287852-04:00",
+  "tags": [
+    "collector",
+    "windows",
+    "powershell",
+    "security",
+    "bug",
+    "process-telemetry",
+    "verification"
+  ],
+  "related": [],
+  "origin": {
+    "source": "chat",
+    "summary": "Investigation into missing SHA256 values in the adapter path, traced to the PowerShell script security and telemetry collection flow."
+  },
+  "events": [
+    {
+      "at": "2026-05-05T04:52:18.5206222-04:00",
+      "type": "CREATED",
+      "note": "Created as an architect record for the Windows adapter SHA256 investigation."
+    },
+    {
+      "at": "2026-05-05T06:25:06.8332198-04:00",
+      "type": "RESOLVED",
+      "note": "Recorded the PowerShell hashing fallback fix and the user's elevated rerun confirmation."
+    },
+    {
+      "at": "2026-05-07T23:03:57.8287852-04:00",
+      "type": "UPDATED",
+      "note": "Backfilled meta.json for the resolved architect entry."
+    }
+  ]
+}

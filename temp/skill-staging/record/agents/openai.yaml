@@ -1,0 +1,4 @@
+interface:
+  display_name: "Record"
+  short_description: "Track architect records and work state"
+  default_prompt: "Use $record to manage architect entries, todos, milestones, and lifecycle records for this workspace."

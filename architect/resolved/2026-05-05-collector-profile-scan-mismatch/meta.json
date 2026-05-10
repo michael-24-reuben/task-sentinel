@@ -1,0 +1,41 @@
+{
+  "id": "2026-05-05-collector-profile-scan-mismatch",
+  "title": "Collector Profile Scan Mismatch",
+  "status": "resolved",
+  "createdAt": "2026-05-07T20:57:11.4418487-04:00",
+  "activatedAt": null,
+  "resolvedAt": "2026-05-07T20:57:11.7185006-04:00",
+  "archivedAt": null,
+  "updatedAt": "2026-05-07T23:03:57.8287852-04:00",
+  "tags": [
+    "collector",
+    "cli",
+    "bug",
+    "design",
+    "scan-level",
+    "process-telemetry",
+    "verification"
+  ],
+  "related": [],
+  "origin": {
+    "source": "chat",
+    "summary": "Debugging and fixing the mismatch between observer scan levels, collector profiles, and the final PowerShell row shape."
+  },
+  "events": [
+    {
+      "at": "2026-05-07T20:57:11.4418487-04:00",
+      "type": "CREATED",
+      "note": "Created as an architect record for the collector profile and scan-level contract mismatch."
+    },
+    {
+      "at": "2026-05-07T20:57:11.7185006-04:00",
+      "type": "RESOLVED",
+      "note": "Recorded the aligned preset and derived-profile fix with typecheck verification."
+    },
+    {
+      "at": "2026-05-07T23:03:57.8287852-04:00",
+      "type": "UPDATED",
+      "note": "Backfilled meta.json for the resolved architect entry."
+    }
+  ]
+}

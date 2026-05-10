@@ -1,0 +1,29 @@
+{
+  "name": "@task-sentinel/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node ../../node_modules/typescript/bin/tsc -b tsconfig.json",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@task-sentinel/shared": "file:../../packages/shared",
+    "@task-sentinel/collector": "file:../../packages/collector",
+    "@task-sentinel/classifier": "file:../../packages/classifier",
+    "@task-sentinel/policy-engine": "file:../../packages/policy-engine"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2"
+  }
+}

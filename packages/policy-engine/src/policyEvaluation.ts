@@ -2,7 +2,7 @@ import {PolicyEvaluationBase} from "./types.js";
 import {
     ActiveProcessSnapshot,
     BehaviorTag,
-    ProcessEvent,
+    ProcessEvent, ProcessIdentitySnapshot,
     ProcessIoSnapshot,
     ProcessLifecycleSnapshot,
     ProcessNetworkSnapshot,
@@ -91,11 +91,8 @@ export interface TelemetryHistoryEntry {
 
 export interface FullPolicyEvidence {
     telemetryHistory: TelemetryHistoryEntry[];
-    parent?: ActiveProcessSnapshot;
-    children?: ActiveProcessSnapshot[];
-    io?: ProcessIoSnapshot;
-    network?: ProcessNetworkSnapshot;
-    trust?: ProcessTrustSignals;
+    parent?: ProcessIdentitySnapshot;
+    children?: ProcessIdentitySnapshot[];
 }
 
 export type FullPolicyEvaluation = PolicyEvaluationBase<'FULL', ActiveProcessSnapshot> & {

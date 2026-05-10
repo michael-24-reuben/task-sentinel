@@ -63,8 +63,8 @@ function createLightPolicyEvaluation(args: {
     const base = createBaseEvaluationFields(snapshot, prior, events);
 
     return {
-        ...base,
         mode: 'LIGHT',
+        ...base,
         process: {
             observedAtEpochMs: snapshot.observedAtEpochMs,
 
@@ -97,8 +97,8 @@ function createStandardPolicyEvaluation(args: {
     const base = createBaseEvaluationFields(snapshot, prior, events);
 
     return {
-        ...base,
         mode: 'STANDARD',
+        ...base,
         process: createStandardPolicyProcess(snapshot),
     };
 }
@@ -112,8 +112,8 @@ function createSurveillancePolicyEvaluation(args: {
     const base = createBaseEvaluationFields(snapshot, prior, events);
 
     return {
-        ...base,
         mode: 'SURVEILLANCE',
+        ...base,
         process: {
             ...createStandardPolicyProcess(snapshot),
 
@@ -142,20 +142,13 @@ function createFullPolicyEvaluation(args: {
     state: ProcessScanDiffState;
     identityKey: string;
 }): FullPolicyEvaluation {
-    const {
-        snapshot,
-        prior,
-        events,
-        telemetryHistoryLimit,
-        state,
-        identityKey,
-    } = args;
+    const {snapshot, prior, events, telemetryHistoryLimit, state, identityKey,} = args;
 
     const base = createBaseEvaluationFields(snapshot, prior, events);
 
     return {
-        ...base,
         mode: 'FULL',
+        ...base,
         process: snapshot,
 
         evidence: {
@@ -166,11 +159,8 @@ function createFullPolicyEvaluation(args: {
                 identityKey,
             }),
 
-            parent: prior,
+            parent: prior?.identity,
             children: [],
-            io: snapshot.io,
-            network: snapshot.network,
-            trust: snapshot.trust,
         },
     };
 }

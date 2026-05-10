@@ -1,0 +1,4 @@
+interface:
+  display_name: "New Issue"
+  short_description: "Create tracked issue records"
+  default_prompt: "Use $new-issue to read issues/about.md and create a new tracked issue discussion for this repository."

@@ -248,36 +248,36 @@ try {
     try {
         $baseProcesses = Get-Process -IncludeUserName -ErrorAction SilentlyContinue | Select-Object `
             ProcessName,
-            Id,
-            Handles,
-            WorkingSet,
-            @{N='UserName';E={$_.UserName}},
-            CPU,
-            Threads,
-            @{N='StartTime';E={try { $_.StartTime } catch { $null }}},
-            @{N='PriorityClass';E={try { $_.PriorityClass.ToString() } catch { $null }}},
-            @{N='PrivateMemorySize64';E={$_.PrivateMemorySize64}},
-            @{N='VirtualMemorySize64';E={$_.VirtualMemorySize64}},
-            @{N='Responding';E={try { $_.Responding } catch { $null }}},
-            @{N='MainWindowTitle';E={try { $_.MainWindowTitle } catch { $null }}},
-            @{N='MainWindowHandle';E={try { $_.MainWindowHandle } catch { 0 }}}
+        Id,
+        Handles,
+        WorkingSet,
+        @{N='UserName';E={$_.UserName}},
+        CPU,
+        Threads,
+        @{N='StartTime';E={try { $_.StartTime } catch { $null }}},
+        @{N='PriorityClass';E={try { $_.PriorityClass.ToString() } catch { $null }}},
+        @{N='PrivateMemorySize64';E={$_.PrivateMemorySize64}},
+        @{N='VirtualMemorySize64';E={$_.VirtualMemorySize64}},
+        @{N='Responding';E={try { $_.Responding } catch { $null }}},
+        @{N='MainWindowTitle';E={try { $_.MainWindowTitle } catch { $null }}},
+        @{N='MainWindowHandle';E={try { $_.MainWindowHandle } catch { 0 }}}
     } catch {
         Write-Log warn "Note: -IncludeUserName requires admin rights, collecting without usernames..."
         $baseProcesses = Get-Process -ErrorAction SilentlyContinue | Select-Object `
             ProcessName,
-            Id,
-            Handles,
-            WorkingSet,
-            @{N='UserName';E={$null}},
-            CPU,
-            Threads,
-            @{N='StartTime';E={try { $_.StartTime } catch { $null }}},
-            @{N='PriorityClass';E={try { $_.PriorityClass.ToString() } catch { $null }}},
-            @{N='PrivateMemorySize64';E={$_.PrivateMemorySize64}},
-            @{N='VirtualMemorySize64';E={$_.VirtualMemorySize64}},
-            @{N='Responding';E={try { $_.Responding } catch { $null }}},
-            @{N='MainWindowTitle';E={try { $_.MainWindowTitle } catch { $null }}},
-            @{N='MainWindowHandle';E={try { $_.MainWindowHandle } catch { 0 }}}
+        Id,
+        Handles,
+        WorkingSet,
+        @{N='UserName';E={$null}},
+        CPU,
+        Threads,
+        @{N='StartTime';E={try { $_.StartTime } catch { $null }}},
+        @{N='PriorityClass';E={try { $_.PriorityClass.ToString() } catch { $null }}},
+        @{N='PrivateMemorySize64';E={$_.PrivateMemorySize64}},
+        @{N='VirtualMemorySize64';E={$_.VirtualMemorySize64}},
+        @{N='Responding';E={try { $_.Responding } catch { $null }}},
+        @{N='MainWindowTitle';E={try { $_.MainWindowTitle } catch { $null }}},
+        @{N='MainWindowHandle';E={try { $_.MainWindowHandle } catch { 0 }}}
     }
 
     # If CIM or other detailed data is needed, use CIM queries
@@ -288,13 +288,13 @@ try {
             $cimProcesses = Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue | `
                 Select-Object `
                 ProcessId,
-                ParentProcessId,
-                Name,
-                ExecutablePath,
-                CommandLine,
-                Priority,
-                WorkingSetSize,
-                @{N='ThreadCount';E={(Get-CimInstance Win32_Process -Filter "ProcessId=$($_.ProcessId)" -ErrorAction SilentlyContinue | Measure-Object -Property ThreadCount -Sum).Sum}}
+            ParentProcessId,
+            Name,
+            ExecutablePath,
+            CommandLine,
+            Priority,
+            WorkingSetSize,
+            @{N='ThreadCount';E={(Get-CimInstance Win32_Process -Filter "ProcessId=$($_.ProcessId)" -ErrorAction SilentlyContinue | Measure-Object -Property ThreadCount -Sum).Sum}}
 
         } catch {
             Write-Log warn "CIM query failed: $_"
@@ -647,10 +647,10 @@ try {
 
                         if ($sig.SignerCertificate) {
                             $securityCache[$normalizedPath]["SignaturePublisher"] =
-                                $sig.SignerCertificate.GetNameInfo(
+                            $sig.SignerCertificate.GetNameInfo(
                                     [System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName,
                                     $false
-                                )
+                            )
                         }
                     } catch {
                         # Always log signature failures (critical for debugging) - not conditional on enableLogging

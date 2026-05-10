@@ -12,6 +12,7 @@ import {
 import {PolicyEvaluationMode} from "@task-sentinel/policy-engine";
 import {CliOptions, DEFAULT_OPTIONS} from "../types/cliOptions.js";
 import {ArgResolution, CliArgStream} from "../cli/CliArgStream.js";
+import {parseAndRun} from "../commands/completionCommand.js";
 
 let SCAN_LEVEL_MODE: PolicyEvaluationMode = DEFAULT_OPTIONS.scanLevelMode;
 
@@ -313,7 +314,7 @@ export function resolveRuntimeArgs(args: string[]): CliOptions {
 
     const options: CliOptions = DEFAULT_OPTIONS;
     const argStream: CliArgStream<CliOptions> = new CliArgStream(args, options);
-    let resolution = ArgResolution.any<CliOptions>((arg, stream, ctx) => {
+    let resolution = ArgResolution.any<CliOptions>(async (arg, stream, ctx) => {
         switch (arg) {
             case '--help':
             case '-h':
@@ -325,6 +326,12 @@ export function resolveRuntimeArgs(args: string[]): CliOptions {
                 // Iterate over to the next argument instead of awaiting completion
                 stream.consumeCurrent();
                 resolveOnObserveRequest(stream);
+                return;
+
+            case 'completion':
+                // Handle completion command (e.g., "task-sentinel completion powershell")
+                await parseAndRun([...stream.upcoming]);
+                exit = true;
                 return;
 
             case 'logs':

@@ -1,0 +1,43 @@
+{
+  "id": "2026-05-10-action-engine-implementation",
+  "title": "Action Engine Implementation",
+  "status": "active",
+  "createdAt": "2026-05-10T13:45:00-04:00",
+  "activatedAt": "2026-05-10T13:45:00-04:00",
+  "resolvedAt": null,
+  "archivedAt": null,
+  "updatedAt": "2026-05-10T13:45:00-04:00",
+  "tags": [
+    "action-engine",
+    "prd",
+    "design",
+    "policy-evaluation",
+    "native-notifications",
+    "windows",
+    "safety-boundaries",
+    "user-confirmation",
+    "audit",
+    "mvp"
+  ],
+  "related": [
+    "2026-05-07-policy-action-package-contract",
+    "2026-05-07-process-scan-log-storage-and-rotation",
+    "2026-05-05-collector-profile-scan-mismatch"
+  ],
+  "origin": {
+    "source": "chat",
+    "summary": "User requested architecture for packages/action-engine: what is needed, which fields to inspect, what to action on, and how user confirmation should work through native system notifications."
+  },
+  "events": [
+    {
+      "at": "2026-05-10T13:45:00-04:00",
+      "type": "CREATED",
+      "note": "Created active architect entry for packages/action-engine."
+    },
+    {
+      "at": "2026-05-10T13:45:00-04:00",
+      "type": "MOVED_TO_ACTIVE",
+      "note": "Work begins immediately as an implementation architecture task."
+    }
+  ]
+}

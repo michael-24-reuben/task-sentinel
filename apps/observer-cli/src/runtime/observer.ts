@@ -1,9 +1,9 @@
 import {ActiveProcessSnapshot, DEFAULT_PROCESS_EVENT_THRESHOLDS} from '@task-sentinel/shared';
 import {initAccessPrivilegeValidator} from '@task-sentinel/collector';
 import {DEFAULT_RESOURCE_THRESHOLDS, ProcessClassifier} from '@task-sentinel/classifier';
-import {createProcessScanDiffState, DEFAULT_SAFETY_BOUNDARIES, evaluateProcessScanDiff, PolicyEngine} from "@task-sentinel/policy-engine";
+import {createProcessScanDiffState, DEFAULT_SAFETY_BOUNDARIES, evaluateProcessScanDiff, PolicyEngine, PolicyEvaluationMode} from "@task-sentinel/policy-engine";
 import {ObserverRuntimeConfig} from "../types/observerRuntime.js";
-import {PolicyEvaluationLogRenderer, PolicyEvaluationLogTemplateFile} from "@task-sentinel/ledger";
+import {ParsedLogTemplate, PolicyEvaluationLogRenderer, PolicyEvaluationLogTemplateFile} from "@task-sentinel/ledger";
 
 function sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -23,6 +23,23 @@ export type OnPolicyEvaluated = (context: ObserverPolicyEvaluatedContext,) => Pr
 
 let policyEvaluationQueue: Promise<void> = Promise.resolve();
 
+const logTemplates = new Map<PolicyEvaluationMode, ParsedLogTemplate>();
+
+async function getLogTemplate(mode: PolicyEvaluationMode,): Promise<ParsedLogTemplate> {
+    const cached = logTemplates.get(mode);
+
+    if (cached) {
+        return cached;
+    }
+
+    const logSchemaPath =
+        `apps/observer-cli/src/logging/templates/human.${mode.toLowerCase()}.logfmt`;
+
+    const loaded = await PolicyEvaluationLogTemplateFile.load(logSchemaPath);
+    logTemplates.set(mode, loaded);
+
+    return loaded;
+}
 
 export async function defaultOnPolicyEvaluated(
     {
@@ -32,30 +49,32 @@ export async function defaultOnPolicyEvaluated(
         policyEvaluations,
         options,
     }: ObserverPolicyEvaluatedContext): Promise<void> {
-    const currentTime = new Date().toLocaleTimeString();
+    try {
+        const currentTime = new Date().toLocaleTimeString();
 
-    const template = await PolicyEvaluationLogTemplateFile.load(
-        `apps/observer-cli/src/logging/templates/human.${options.scanLevelMode.toLowerCase()}.logfmt`,
-    );
-    const renderer = new PolicyEvaluationLogRenderer();
+        const template = await getLogTemplate(options.scanLevelMode);
+        const renderer = new PolicyEvaluationLogRenderer();
 
-    const logElements = [
-        `[${currentTime}] TASK SENTINEL — LIVE OBSERVER`,
-        `[${currentTime}] Scan duration: ${scanDurationMs}ms`,
-        `[${currentTime}] Processes scanned: Previous=${previousScan.length} | Current=${currentScan.length} | Changed=${policyEvaluations.length}`,
-        '',
-        ...policyEvaluations.map((evaluation) =>
-            renderer.render(template, evaluation),
-        ),
-    ];
+        const logElements = [
+            `[${currentTime}] TASK SENTINEL — LIVE OBSERVER`,
+            `[${currentTime}] Scan duration: ${scanDurationMs}ms`,
+            `[${currentTime}] Processes scanned: Previous=${previousScan.length} | Current=${currentScan.length} | Changed=${policyEvaluations.length}`,
+            '',
+            ...policyEvaluations.map((evaluation) =>
+                renderer.render(template, evaluation),
+            ),
+        ];
 
-    // Clear only when the next loop output is ready to be printed.
-    if (options.enableLogging && options.clearScreen) {
-        console.clear();
-    }
+        // Clear only when the next loop output is ready to be printed.
+        if (options.enableLogging && options.clearScreen) {
+            console.clear();
+        }
 
-    if (options.enableLogging) {
-        console.log(logElements.join('\n\n'));
+        if (options.enableLogging) {
+            console.log(logElements.join('\n\n'));
+        }
+    } catch (error) {
+        console.error('[Observer] Error rendering policy evaluations:', error);
     }
 }
 
@@ -75,7 +94,6 @@ export async function runObserver(
     const privilegeStatus = await osValidator.validate();
 
     if (!privilegeStatus.isAdmin) {
-        console.log("IsAdmin: false");
         console.warn(privilegeStatus.warnings.join("\n\n"));
 
         if (options.requireAdmin) {
@@ -170,6 +188,8 @@ export async function runObserver(
             options,
         };
 
+        console.log(`[Observer] Scan #${scanCount} completed in ${scanDurationMs}ms. Evaluations: ${policyEvaluations.length}`);
+        console.log(`Running evaluation context as '${options.policyEvaluationDispatch}'`)
         if (options.policyEvaluationDispatch === 'detached') {
             policyEvaluationQueue = policyEvaluationQueue
                 .then(() => onPolicyEvaluated(policyEvaluationContext))

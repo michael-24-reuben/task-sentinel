@@ -29,10 +29,7 @@ export class PolicyEvaluationLogSelectorRegistry {
         return this;
     }
 
-    resolve(
-        selector: string,
-        evaluation: PolicyEvaluationResult,
-    ): SelectorValue {
+    resolve(selector: string, evaluation: PolicyEvaluationResult,): SelectorValue {
         const resolver = this.selectors.get(selector);
 
         if (!resolver) {
@@ -187,7 +184,7 @@ export class PolicyEvaluationLogSelectorRegistry {
                     return e.process.trust?.reasons ?? e.evidence.trustReasons;
                 }
 
-                return e.process.trust?.reasons ?? e.evidence.trust?.reasons;
+                return e.process.trust?.reasons;
             })
 
             .register('tcpConnectionCount', (e) =>
@@ -228,27 +225,27 @@ export class PolicyEvaluationLogSelectorRegistry {
             )
 
             .register('readOperationsCount', (e) =>
-                isFull(e) ? e.evidence.io?.readOperationsCount ?? e.process.io?.readOperationsCount : undefined,
+                isFull(e) ? e.process.io?.readOperationsCount ?? e.process.io?.readOperationsCount : undefined,
             )
             .register('writeOperationsCount', (e) =>
-                isFull(e) ? e.evidence.io?.writeOperationsCount ?? e.process.io?.writeOperationsCount : undefined,
+                isFull(e) ? e.process.io?.writeOperationsCount ?? e.process.io?.writeOperationsCount : undefined,
             )
 
             .register('parentExecutableName', (e) =>
-                isFull(e) ? e.evidence.parent?.identity.executableName : undefined,
+                isFull(e) ? e.evidence.parent?.executableName : undefined,
             )
             .register('parentPidFromEvidence', (e) =>
-                isFull(e) ? e.evidence.parent?.identity.pid : undefined,
+                isFull(e) ? e.evidence.parent?.pid : undefined,
             )
             .register('childCount', (e) =>
                 isFull(e) ? e.evidence.children?.length ?? 0 : undefined,
             )
 
             .register('evidenceConnectionCount', (e) =>
-                isFull(e) ? e.evidence.network?.connectionCount : undefined,
+                isFull(e) ? e.process.network?.connectionCount : undefined,
             )
             .register('evidenceTrustScore', (e) =>
-                isFull(e) ? e.evidence.trust?.score : undefined,
+                isFull(e) ? e.process.trust?.score : undefined,
             );
     }
 }

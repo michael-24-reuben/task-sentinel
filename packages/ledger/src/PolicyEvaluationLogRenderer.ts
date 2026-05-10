@@ -12,11 +12,7 @@ export class PolicyEvaluationLogRenderer {
     ) {
     }
 
-    render(
-        template: string | ParsedLogTemplate,
-        evaluation: PolicyEvaluationResult,
-        context: LogTemplateRenderContext = {},
-    ): string {
+    render(template: string | ParsedLogTemplate, evaluation: PolicyEvaluationResult, context: LogTemplateRenderContext = {},): string {
         const parsed =
             typeof template === 'string'
                 ? PolicyEvaluationLogTemplateParser.parse(template)
@@ -35,10 +31,7 @@ export class PolicyEvaluationLogRenderer {
             .join('');
     }
 
-    private assertDirectiveSupportsEvaluation(
-        directive: LogTemplateDirective,
-        evaluation: PolicyEvaluationResult,
-    ): void {
+    private assertDirectiveSupportsEvaluation(directive: LogTemplateDirective, evaluation: PolicyEvaluationResult,): void {
         if (directive.mode !== evaluation.mode) {
             throw new LogTemplateError(
                 `Template mode ${directive.mode} cannot render ${evaluation.mode} evaluation.`,
@@ -46,11 +39,7 @@ export class PolicyEvaluationLogRenderer {
         }
     }
 
-    private renderField(
-        tag: LogFieldTag,
-        evaluation: PolicyEvaluationResult,
-        context: LogTemplateRenderContext,
-    ): string {
+    private renderField(tag: LogFieldTag, evaluation: PolicyEvaluationResult, context: LogTemplateRenderContext,): string {
         if (!this.shouldRenderForMode(tag, evaluation.mode)) {
             return tag.attributes.empty ?? '';
         }
@@ -75,10 +64,7 @@ export class PolicyEvaluationLogRenderer {
         );
     }
 
-    private shouldRenderForMode(
-        tag: LogFieldTag,
-        mode: PolicyEvaluationMode,
-    ): boolean {
+    private shouldRenderForMode(tag: LogFieldTag, mode: PolicyEvaluationMode,): boolean {
         const modes = tag.attributes.modes;
 
         if (!modes || modes.length === 0) {
@@ -88,10 +74,7 @@ export class PolicyEvaluationLogRenderer {
         return modes.includes(mode);
     }
 
-    private resolveFieldValue(
-        tag: LogFieldTag,
-        evaluation: PolicyEvaluationResult,
-    ): SelectorValue {
+    private resolveFieldValue(tag: LogFieldTag, evaluation: PolicyEvaluationResult,): SelectorValue {
         if (isForbiddenSelector(tag.selector)) {
             throw new LogTemplateError(
                 `Selector "${tag.selector}" is blocked from human log templates.`,
@@ -105,10 +88,7 @@ export class PolicyEvaluationLogRenderer {
         return this.selectors.resolve(tag.selector, evaluation);
     }
 
-    private passesEnumRule(
-        value: SelectorValue,
-        attributes: LogFieldAttributes,
-    ): boolean {
+    private passesEnumRule(value: SelectorValue, attributes: LogFieldAttributes,): boolean {
         if (!attributes.enum || attributes.enum.length === 0) {
             return true;
         }
@@ -128,11 +108,7 @@ export class PolicyEvaluationLogRenderer {
         });
     }
 
-    private formatValue(
-        value: SelectorValue,
-        attributes: LogFieldAttributes,
-        context: LogTemplateRenderContext,
-    ): string {
+    private formatValue(value: SelectorValue, attributes: LogFieldAttributes, context: LogTemplateRenderContext,): string {
         if (Array.isArray(value)) {
             return this.formatArrayValue(value, attributes, context);
         }
@@ -140,11 +116,7 @@ export class PolicyEvaluationLogRenderer {
         return this.formatScalarValue(value, attributes, context);
     }
 
-    private formatArrayValue(
-        value: SelectorValue[],
-        attributes: LogFieldAttributes,
-        context: LogTemplateRenderContext,
-    ): string {
+    private formatArrayValue(value: SelectorValue[], attributes: LogFieldAttributes, context: LogTemplateRenderContext,): string {
         const sliced =
             attributes.max === undefined ? value : value.slice(0, attributes.max);
 
@@ -168,11 +140,7 @@ export class PolicyEvaluationLogRenderer {
             .join(attributes.join ?? ', ');
     }
 
-    private formatScalarValue(
-        value: SelectorValue,
-        attributes: LogFieldAttributes,
-        context: LogTemplateRenderContext,
-    ): string {
+    private formatScalarValue(value: SelectorValue, attributes: LogFieldAttributes, context: LogTemplateRenderContext,): string {
         let rendered: string;
 
         if (typeof value === 'object' && value !== null) {
@@ -190,10 +158,7 @@ export class PolicyEvaluationLogRenderer {
         return rendered;
     }
 
-    private applyAffixes(
-        value: string,
-        attributes: LogFieldAttributes,
-    ): string {
+    private applyAffixes(value: string, attributes: LogFieldAttributes,): string {
         if (value.length === 0) {
             return value;
         }
@@ -241,11 +206,7 @@ function readRawPath(source: unknown, path: string): SelectorValue {
     return current as SelectorValue;
 }
 
-function applyFormat(
-    rendered: string,
-    original: SelectorValue,
-    format?: LogFieldFormat,
-): string {
+function applyFormat(rendered: string, original: SelectorValue, format?: LogFieldFormat,): string {
     if (!format) {
         return rendered;
     }

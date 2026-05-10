@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HTML → Pretty Markdown</title>
+    <script src="https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
+    <style>
+        :root {
+            --bg: #0b1020;
+            --page-footer: #020617;
+            --surface: rgba(255, 255, 255, 0.075);
+            --surface-strong: rgba(255, 255, 255, 0.12);
+            --surface-dark: rgba(5, 9, 19, 0.66);
+            --border: rgba(255, 255, 255, 0.16);
+            --text: #eef2ff;
+            --muted: #aeb8d7;
+            --subtle: #7480a6;
+            --accent: #84ccff;
+            --accent-2: #a78bfa;
+            --danger: #fb7185;
+            --shadow: 0 22px 80px rgba(0, 0, 0, 0.42);
+            --radius: 22px;
+            --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+            --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+
+        *::-webkit-scrollbar { width: 12px; height: 12px; }
+        *::-webkit-scrollbar-track { background: transparent; }
+        *::-webkit-scrollbar-corner { background: transparent; }
+        *::-webkit-scrollbar-button { width: 0; height: 0; background: transparent; }
+        *::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.20);
+            border: 3px solid transparent;
+            border-radius: 999px;
+            background-clip: content-box;
+        }
+        *::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); background-clip: content-box; }
+        * { scrollbar-color: rgba(255, 255, 255, 0.20) transparent; scrollbar-width: thin; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            color: var(--text);
+            font-family: var(--sans);
+            background:
+                    radial-gradient(circle at top left, rgba(132, 204, 255, 0.20), transparent 38rem),
+                    radial-gradient(circle at top right, rgba(167, 139, 250, 0.24), transparent 34rem),
+                    var(--bg);
+        }
+
+        button, select, textarea, input { font: inherit; }
+
+        .app {
+            width: min(1420px, calc(100vw - 32px));
+            margin: 0 auto;
+            padding: 34px 0 0;
+        }
+
+        .hero {
+            display: grid;
+            gap: 12px;
+            margin-bottom: 22px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(2.15rem, 6vw, 4.7rem);
+            line-height: 0.95;
+            letter-spacing: -0.06em;
+        }
+
+        .hero p {
+            max-width: 760px;
+            margin: 0;
+            color: var(--muted);
+            font-size: 1.02rem;
+            line-height: 1.65;
+        }
+
+        .top-bar,
+        .convert-bar,
+        .panel,
+        .preview-panel {
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.055);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(18px);
+        }
+
+        .top-bar {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 12px;
+            padding: 14px;
+            margin-bottom: 16px;
+            border-radius: var(--radius);
+        }
+
+        .field {
+            display: grid;
+            gap: 7px;
+        }
+
+        .field label {
+            color: var(--subtle);
+            font-size: 0.76rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        select {
+            width: 100%;
+            min-height: 39px;
+            color: var(--text);
+            background: rgba(9, 14, 29, 0.72);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 8px 10px;
+            outline: none;
+        }
+
+        select:focus,
+        textarea:focus {
+            border-color: rgba(132, 204, 255, 0.68);
+            box-shadow: 0 0 0 3px rgba(132, 204, 255, 0.12);
+        }
+
+        .check-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            color: var(--muted);
+            min-height: 39px;
+            padding-top: 21px;
+        }
+
+        .check-row input { accent-color: #84ccff; }
+
+        .convert-bar {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            min-height: 60px;
+            padding: 10px 14px;
+            margin-bottom: 16px;
+            border-radius: var(--radius);
+        }
+
+        .button,
+        .icon-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: 1px solid var(--border);
+            color: var(--text);
+            background: var(--surface);
+            cursor: pointer;
+            transition: 160ms ease;
+            user-select: none;
+            white-space: nowrap;
+        }
+
+        .button {
+            min-height: 42px;
+            padding: 10px 16px;
+            border-radius: 999px;
+        }
+
+        .icon-button {
+            min-height: 34px;
+            padding: 7px 10px;
+            border-radius: 11px;
+            color: var(--muted);
+            background: rgba(9, 14, 29, 0.45);
+        }
+
+        .button:hover,
+        .icon-button:hover {
+            transform: translateY(-1px);
+            color: var(--text);
+            background: var(--surface-strong);
+            border-color: rgba(255, 255, 255, 0.28);
+        }
+
+        .button.primary {
+            border-color: rgba(132, 204, 255, 0.38);
+            background: linear-gradient(135deg, rgba(132, 204, 255, 0.32), rgba(167, 139, 250, 0.25));
+        }
+
+        .icon-button.danger { color: #ffe4e8; border-color: rgba(251, 113, 133, 0.35); }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .panel,
+        .preview-panel {
+            min-width: 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+
+        .panel-header,
+        .panel-footer,
+        .preview-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 14px;
+            background: rgba(255, 255, 255, 0.045);
+        }
+
+        .panel-header,
+        .preview-header { border-bottom: 1px solid var(--border); }
+        .panel-footer { border-top: 1px solid var(--border); }
+
+        .panel-title,
+        .preview-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 850;
+            min-width: 0;
+        }
+
+        .panel-actions,
+        .preview-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .char-count {
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 0.88rem;
+        }
+
+        textarea {
+            display: block;
+            width: 100%;
+            min-height: 440px;
+            resize: none;
+            padding: 18px;
+            color: #eaf0ff;
+            background: var(--surface-dark);
+            border: 0;
+            outline: none;
+            font-family: var(--mono);
+            font-size: 0.92rem;
+            line-height: 1.58;
+            tab-size: 2;
+        }
+
+        .preview-panel { margin-bottom: 18px; }
+
+        .preview-shell {
+            display: block;
+            min-height: 320px;
+            max-height: 74vh;
+            overflow: hidden;
+            background: rgba(5, 9, 19, 0.48);
+        }
+
+        .preview-shell.both {
+            display: grid;
+            grid-template-columns: var(--preview-html-width, 50%) 8px minmax(0, 1fr);
+        }
+
+        .preview-pane {
+            min-width: 0;
+            min-height: 320px;
+            max-height: 74vh;
+            overflow: auto;
+            padding: 20px;
+            color: #eaf0ff;
+            line-height: 1.65;
+        }
+
+        .preview-pane.markdown-preview {
+            font-size: 1rem;
+        }
+
+        .preview-resizer {
+            display: none;
+            width: 8px;
+            cursor: col-resize;
+            background: rgba(255, 255, 255, 0.06);
+            border-left: 1px solid var(--border);
+            border-right: 1px solid var(--border);
+        }
+
+        .preview-shell.both .preview-resizer { display: block; }
+
+        .preview-pane h1,
+        .preview-pane h2,
+        .preview-pane h3 { letter-spacing: -0.035em; }
+        .preview-pane a { color: var(--accent); }
+        .preview-pane code {
+            font-family: var(--mono);
+            background: rgba(255, 255, 255, 0.09);
+            padding: 0.15em 0.34em;
+            border-radius: 7px;
+        }
+        .preview-pane pre {
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 14px;
+            background: rgba(0, 0, 0, 0.26);
+        }
+        .preview-pane pre code { padding: 0; background: transparent; }
+        .preview-pane blockquote {
+            margin-left: 0;
+            padding-left: 1rem;
+            border-left: 3px solid var(--accent-2);
+            color: var(--muted);
+        }
+        .preview-pane table {
+            width: 100%;
+            border-collapse: collapse;
+            overflow: hidden;
+            border-radius: 12px;
+        }
+        .preview-pane th,
+        .preview-pane td {
+            border: 1px solid var(--border);
+            padding: 8px 10px;
+        }
+        .preview-pane th { background: rgba(255, 255, 255, 0.08); }
+
+        .page-footer {
+            width: 100vw;
+            margin-left: calc(50% - 50vw);
+            padding: 18px max(16px, calc((100vw - min(1420px, calc(100vw - 32px))) / 2));
+            color: var(--muted);
+            background: var(--page-footer);
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .footer-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 18px;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        .footer-meta strong { color: var(--text); }
+
+        .editor-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: grid;
+            place-items: center;
+            padding: 32px;
+            background: rgba(2, 6, 23, 0.42);
+            backdrop-filter: blur(12px);
+        }
+
+        .editor-overlay[hidden] { display: none; }
+
+        .editor-popup {
+            width: min(980px, calc(100vw - 64px));
+            height: min(720px, calc(100vh - 64px));
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: rgba(5, 9, 19, 0.96);
+            box-shadow: 0 28px 110px rgba(0, 0, 0, 0.58);
+        }
+
+        .editor-popup-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.055);
+        }
+
+        .popup-close {
+            width: 34px;
+            height: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            color: var(--muted);
+            background: rgba(255, 255, 255, 0.06);
+            cursor: pointer;
+            font-size: 1.15rem;
+            line-height: 1;
+        }
+
+        .popup-close:hover {
+            color: var(--text);
+            border-color: rgba(255, 255, 255, 0.28);
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        #popupEditor {
+            min-height: 0;
+            height: 100%;
+            resize: none;
+            border-radius: 0;
+        }
+
+        .toast {
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            z-index: 10;
+            max-width: min(420px, calc(100vw - 36px));
+            padding: 12px 14px;
+            border: 1px solid rgba(132, 204, 255, 0.3);
+            border-radius: 16px;
+            color: var(--text);
+            background: rgba(9, 14, 29, 0.86);
+            box-shadow: var(--shadow);
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+            transition: 180ms ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        @media (max-width: 1050px) {
+            .top-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .workspace { grid-template-columns: 1fr; }
+            textarea { min-height: 360px; }
+        }
+
+        @media (max-width: 650px) {
+            .top-bar { grid-template-columns: 1fr; }
+            .check-row { padding-top: 0; }
+            .panel-header,
+            .panel-footer,
+            .preview-header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+            .panel-actions,
+            .preview-actions { justify-content: flex-start; }
+            .preview-shell.both { grid-template-columns: 1fr; }
+            .preview-resizer { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+<main class="app">
+    <section class="hero">
+        <h1>HTML → Pretty Markdown</h1>
+        <p>Paste HTML, convert it with Turndown + GitHub Flavored Markdown support, then copy, download, or preview the cleaned result.</p>
+    </section>
+
+    <section class="top-bar" aria-label="Markdown conversion options">
+        <div class="field">
+            <label for="headingStyle">Headings</label>
+            <select id="headingStyle">
+                <option value="atx" selected># ATX</option>
+                <option value="setext">Setext</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="bulletListMarker">Bullets</label>
+            <select id="bulletListMarker">
+                <option value="-" selected>- Dash</option>
+                <option value="*">* Star</option>
+                <option value="+">+ Plus</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="codeBlockStyle">Code blocks</label>
+            <select id="codeBlockStyle">
+                <option value="fenced" selected>Fenced</option>
+                <option value="indented">Indented</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="linkStyle">Links</label>
+            <select id="linkStyle">
+                <option value="inlined" selected>Inline</option>
+                <option value="referenced">Referenced</option>
+            </select>
+        </div>
+
+        <label class="check-row">
+            <input id="preserveCodeLang" type="checkbox" checked />
+            Keep code language
+        </label>
+
+        <label class="check-row">
+            <input id="cleanExtraBlankLines" type="checkbox" checked />
+            Tidy spacing
+        </label>
+    </section>
+
+    <section class="convert-bar" aria-label="Convert HTML to Markdown">
+        <button class="button primary" id="convertBtn">↳ Convert</button>
+    </section>
+
+    <section class="workspace">
+        <article class="panel">
+            <header class="panel-header">
+                <div class="panel-title">Input HTML</div>
+                <div class="panel-actions">
+                    <button class="icon-button" id="pasteBtn">⧉ Paste</button>
+                </div>
+            </header>
+            <textarea id="htmlInput" spellcheck="false" placeholder="Paste HTML here..."></textarea>
+            <footer class="panel-footer">
+                <span class="char-count" id="htmlStats">0 chars</span>
+                <div class="panel-actions">
+                    <button class="icon-button danger" id="clearHtmlBtn">× Clear</button>
+                    <button class="icon-button" id="expandHtmlBtn">⤢ Expand</button>
+                </div>
+            </footer>
+        </article>
+
+        <article class="panel">
+            <header class="panel-header">
+                <div class="panel-title">Markdown Output</div>
+                <div class="panel-actions">
+                    <button class="icon-button" id="selectBtn">▣ Select</button>
+                    <button class="icon-button" id="copyBtn">⧉ Copy</button>
+                    <button class="icon-button" id="downloadBtn">⇩ Download</button>
+                    <button class="icon-button" id="previewMdBtn">◫ Preview</button>
+                </div>
+            </header>
+            <textarea id="markdownOutput" spellcheck="false" placeholder="Markdown output appears here..."></textarea>
+            <footer class="panel-footer">
+                <span class="char-count" id="mdStats">0 chars</span>
+                <div class="panel-actions">
+                    <button class="icon-button danger" id="clearMdBtn">× Clear</button>
+                    <button class="icon-button" id="expandMdBtn">⤢ Expand</button>
+                </div>
+            </footer>
+        </article>
+    </section>
+
+    <section class="preview-panel">
+        <header class="preview-header">
+            <div class="preview-title">Preview</div>
+            <div class="preview-actions">
+                <button class="icon-button" id="viewHtmlBtn">HTML</button>
+                <button class="icon-button" id="viewMdBtn">Md</button>
+                <button class="icon-button" id="viewBothBtn">Both</button>
+            </div>
+        </header>
+        <div class="preview-shell" id="previewShell">
+            <div class="preview-pane html-preview" id="htmlPreview"></div>
+            <div class="preview-resizer" id="previewResizer" title="Drag to resize preview panes"></div>
+            <div class="preview-pane markdown-preview" id="mdPreviewRaw" hidden></div>
+        </div>
+    </section>
+
+    <footer class="page-footer">
+        <div class="footer-meta">
+            <span>Library: <strong>Turndown</strong></span>
+            <span>GFM: <strong>tables, strikethrough, task lists</strong></span>
+            <span>Preview sanitized with <strong>DOMPurify</strong></span>
+        </div>
+    </footer>
+</main>
+
+<div class="editor-overlay" id="editorOverlay" hidden>
+    <section class="editor-popup" role="dialog" aria-modal="true" aria-labelledby="popupTitle">
+        <header class="editor-popup-header">
+            <strong id="popupTitle">Expanded editor</strong>
+            <button class="popup-close" id="popupCloseBtn" title="Close" aria-label="Close">×</button>
+        </header>
+        <textarea id="popupEditor" spellcheck="false"></textarea>
+    </section>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+    "use strict";
+
+    const htmlInput = document.getElementById("htmlInput");
+    const markdownOutput = document.getElementById("markdownOutput");
+    const htmlPreview = document.getElementById("htmlPreview");
+    const mdPreviewRaw = document.getElementById("mdPreviewRaw");
+    const previewShell = document.getElementById("previewShell");
+    const previewResizer = document.getElementById("previewResizer");
+    const toast = document.getElementById("toast");
+    const htmlStats = document.getElementById("htmlStats");
+    const mdStats = document.getElementById("mdStats");
+    const editorOverlay = document.getElementById("editorOverlay");
+    const popupEditor = document.getElementById("popupEditor");
+    const popupTitle = document.getElementById("popupTitle");
+    const popupCloseBtn = document.getElementById("popupCloseBtn");
+
+    const options = {
+        headingStyle: document.getElementById("headingStyle"),
+        bulletListMarker: document.getElementById("bulletListMarker"),
+        codeBlockStyle: document.getElementById("codeBlockStyle"),
+        linkStyle: document.getElementById("linkStyle"),
+        preserveCodeLang: document.getElementById("preserveCodeLang"),
+        cleanExtraBlankLines: document.getElementById("cleanExtraBlankLines")
+    };
+
+    let previewMode = "html";
+    let previewHtmlWidth = 50;
+    let isResizingPreview = false;
+    let activePopupTarget = null;
+
+    function assertLibrariesLoaded() {
+        const missing = [];
+        if (typeof TurndownService === "undefined") missing.push("Turndown");
+        if (typeof DOMPurify === "undefined") missing.push("DOMPurify");
+        if (typeof marked === "undefined") missing.push("marked");
+        if (missing.length > 0) {
+            throw new Error("Missing required library: " + missing.join(", "));
+        }
+    }
+
+    function createTurndownService() {
+        assertLibrariesLoaded();
+
+        const service = new TurndownService({
+            headingStyle: options.headingStyle.value,
+            bulletListMarker: options.bulletListMarker.value,
+            codeBlockStyle: options.codeBlockStyle.value,
+            fence: "```",
+            emDelimiter: "*",
+            strongDelimiter: "**",
+            linkStyle: options.linkStyle.value,
+            linkReferenceStyle: "full"
+        });
+
+        if (window.turndownPluginGfm) {
+            service.use(turndownPluginGfm.gfm);
+        }
+
+        service.keep(["kbd", "sub", "sup", "mark", "details", "summary"]);
+
+        service.addRule("preserveCodeLanguage", {
+            filter(node) {
+                return options.preserveCodeLang.checked
+                    && node.nodeName === "PRE"
+                    && node.firstElementChild
+                    && node.firstElementChild.nodeName === "CODE";
+            },
+            replacement(content, node) {
+                const code = node.firstElementChild;
+                const className = code.getAttribute("class") || "";
+                const match = className.match(/language-([\w-]+)/i);
+                const language = match ? match[1] : "";
+                const text = code.textContent.replace(/\n+$/, "");
+                return "\n\n```" + language + "\n" + text + "\n```\n\n";
+            }
+        });
+
+        service.addRule("taskListItems", {
+            filter(node) {
+                return node.nodeName === "LI" && node.querySelector("input[type='checkbox']");
+            },
+            replacement(content, node) {
+                const checkbox = node.querySelector("input[type='checkbox']");
+                const checked = checkbox.checked || checkbox.hasAttribute("checked") ? "x" : " ";
+                const cleaned = content.replace(/^\s*\[[ xX]\]\s*/, "").trim();
+                return "- [" + checked + "] " + cleaned + "\n";
+            }
+        });
+
+        return service;
+    }
+
+    function prettifyMarkdown(markdown) {
+        let output = markdown
+            .replace(/\u00a0/g, " ")
+            .replace(/[ \t]+$/gm, "")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim();
+
+        if (options.cleanExtraBlankLines.checked) {
+            output = output
+                .replace(/([^\n])\n(#{1,6}\s)/g, "$1\n\n$2")
+                .replace(/([^\n])\n(```)/g, "$1\n\n$2")
+                .replace(/(```[^\n]*\n[\s\S]*?\n```)\n([^\n])/g, "$1\n\n$2")
+                .replace(/\n{3,}/g, "\n\n");
+        }
+
+        return output;
+    }
+
+    function convertHtmlToMarkdown(rawHtml) {
+        const service = createTurndownService();
+        const safeHtml = DOMPurify.sanitize(rawHtml, {
+            ADD_TAGS: ["kbd", "details", "summary"],
+            ADD_ATTR: ["target", "checked", "class"]
+        });
+        return prettifyMarkdown(service.turndown(safeHtml));
+    }
+
+    function convert() {
+        const rawHtml = htmlInput.value.trim();
+        if (!rawHtml) {
+            markdownOutput.value = "";
+            updateStats();
+            renderPreview();
+            return;
+        }
+
+        try {
+            markdownOutput.value = convertHtmlToMarkdown(rawHtml);
+            updateStats();
+            renderPreview();
+        } catch (error) {
+            showToast("Could not convert: " + error.message);
+        }
+    }
+
+    function renderPreview() {
+        const safeInputHtml = DOMPurify.sanitize(htmlInput.value || "", {
+            ADD_TAGS: ["kbd", "details", "summary"],
+            ADD_ATTR: ["target", "checked", "class"]
+        });
+        const markdownRenderedHtml = DOMPurify.sanitize(marked.parse(markdownOutput.value || ""));
+
+        if (previewMode === "html") {
+            previewShell.classList.remove("both");
+            htmlPreview.hidden = false;
+            mdPreviewRaw.hidden = true;
+            htmlPreview.innerHTML = safeInputHtml || "<p style='color: var(--subtle)'>HTML preview appears here...</p>";
+        } else if (previewMode === "md") {
+            previewShell.classList.remove("both");
+            htmlPreview.hidden = false;
+            mdPreviewRaw.hidden = true;
+            htmlPreview.innerHTML = markdownRenderedHtml || "<p style='color: var(--subtle)'>Markdown preview appears here...</p>";
+        } else {
+            previewShell.classList.add("both");
+            previewShell.style.setProperty("--preview-html-width", previewHtmlWidth + "%");
+            htmlPreview.hidden = false;
+            mdPreviewRaw.hidden = false;
+            htmlPreview.innerHTML = safeInputHtml || "<p style='color: var(--subtle)'>HTML preview appears here...</p>";
+            mdPreviewRaw.innerHTML = markdownRenderedHtml || "<p style='color: var(--subtle)'>Markdown preview appears here...</p>";
+        }
+    }
+
+    function setPreviewMode(mode) {
+        previewMode = mode;
+        renderPreview();
+    }
+
+    function updateStats() {
+        htmlStats.textContent = htmlInput.value.length.toLocaleString() + " chars";
+        mdStats.textContent = markdownOutput.value.length.toLocaleString() + " chars";
+    }
+
+    function openEditorPopup(target, title) {
+        activePopupTarget = target;
+        popupTitle.textContent = title;
+        popupEditor.value = target.value;
+        editorOverlay.hidden = false;
+        requestAnimationFrame(() => popupEditor.focus());
+    }
+
+    function closeEditorPopup({ commit = true } = {}) {
+        if (commit && activePopupTarget) {
+            activePopupTarget.value = popupEditor.value;
+            updateStats();
+            if (activePopupTarget === htmlInput) {
+                renderPreview();
+            } else {
+                renderPreview();
+            }
+        }
+
+        activePopupTarget = null;
+        editorOverlay.hidden = true;
+    }
+
+    async function copyMarkdown() {
+        if (!markdownOutput.value) return showToast("Nothing to copy yet.");
+        try {
+            await navigator.clipboard.writeText(markdownOutput.value);
+            showToast("Markdown copied.");
+        } catch {
+            markdownOutput.focus();
+            markdownOutput.select();
+            showToast("Clipboard blocked. Output selected instead.");
+        }
+    }
+
+    async function pasteHtml() {
+        try {
+            htmlInput.value = await navigator.clipboard.readText();
+            updateStats();
+            renderPreview();
+            showToast("HTML pasted.");
+        } catch {
+            showToast("Clipboard access was blocked by the browser.");
+        }
+    }
+
+    function downloadMarkdown() {
+        if (!markdownOutput.value) return showToast("Nothing to download yet.");
+        const blob = new Blob([markdownOutput.value], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "converted-markdown.md";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast("Markdown download started.");
+    }
+
+    function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add("show");
+        window.clearTimeout(showToast.timer);
+        showToast.timer = window.setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    document.getElementById("convertBtn").addEventListener("click", convert);
+    document.getElementById("copyBtn").addEventListener("click", copyMarkdown);
+    document.getElementById("downloadBtn").addEventListener("click", downloadMarkdown);
+    document.getElementById("clearHtmlBtn").addEventListener("click", () => {
+        htmlInput.value = "";
+        updateStats();
+        renderPreview();
+    });
+    document.getElementById("clearMdBtn").addEventListener("click", () => {
+        markdownOutput.value = "";
+        updateStats();
+        renderPreview();
+    });
+    document.getElementById("pasteBtn").addEventListener("click", pasteHtml);
+    document.getElementById("selectBtn").addEventListener("click", () => {
+        markdownOutput.focus();
+        markdownOutput.select();
+    });
+    document.getElementById("previewMdBtn").addEventListener("click", () => setPreviewMode("md"));
+    document.getElementById("viewHtmlBtn").addEventListener("click", () => setPreviewMode("html"));
+    document.getElementById("viewMdBtn").addEventListener("click", () => setPreviewMode("md"));
+    document.getElementById("viewBothBtn").addEventListener("click", () => setPreviewMode("both"));
+
+    htmlInput.addEventListener("input", () => {
+        updateStats();
+        renderPreview();
+    });
+
+    markdownOutput.addEventListener("input", () => {
+        updateStats();
+        renderPreview();
+    });
+
+    Object.values(options).forEach(input => input.addEventListener("change", convert));
+
+    previewResizer.addEventListener("pointerdown", event => {
+        isResizingPreview = true;
+        previewResizer.setPointerCapture(event.pointerId);
+        document.body.style.cursor = "col-resize";
+        document.body.style.userSelect = "none";
+    });
+
+    window.addEventListener("pointermove", event => {
+        if (!isResizingPreview || previewMode !== "both") return;
+        const rect = previewShell.getBoundingClientRect();
+        const percent = ((event.clientX - rect.left) / rect.width) * 100;
+        previewHtmlWidth = Math.max(20, Math.min(80, percent));
+        previewShell.style.setProperty("--preview-html-width", previewHtmlWidth + "%");
+    });
+
+    window.addEventListener("pointerup", () => {
+        if (!isResizingPreview) return;
+        isResizingPreview = false;
+        document.body.style.cursor = "";
+        document.body.style.userSelect = "";
+    });
+
+    document.getElementById("expandHtmlBtn").addEventListener("click", () => openEditorPopup(htmlInput, "Expanded HTML input"));
+    document.getElementById("expandMdBtn").addEventListener("click", () => openEditorPopup(markdownOutput, "Expanded Markdown output"));
+    popupCloseBtn.addEventListener("click", () => closeEditorPopup());
+    editorOverlay.addEventListener("pointerdown", event => {
+        if (event.target === editorOverlay) closeEditorPopup();
+    });
+    window.addEventListener("keydown", event => {
+        if (!editorOverlay.hidden && event.key === "Escape") closeEditorPopup();
+    });
+
+    window.addEventListener("load", () => {
+        updateStats();
+        renderPreview();
+    });
+</script>
+</body>
+</html>

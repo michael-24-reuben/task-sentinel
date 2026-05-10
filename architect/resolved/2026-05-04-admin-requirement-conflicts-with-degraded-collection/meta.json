@@ -1,0 +1,41 @@
+{
+  "id": "2026-05-04-admin-requirement-conflicts-with-degraded-collection",
+  "title": "Admin Requirement Conflicts With Degraded Collection",
+  "status": "resolved",
+  "createdAt": "2026-05-04T20:53:51.4010881-04:00",
+  "activatedAt": null,
+  "resolvedAt": "2026-05-04T20:53:51.6304816-04:00",
+  "archivedAt": null,
+  "updatedAt": "2026-05-07T23:03:57.8287852-04:00",
+  "tags": [
+    "cli",
+    "collector",
+    "windows",
+    "powershell",
+    "security",
+    "bug",
+    "verification"
+  ],
+  "related": [],
+  "origin": {
+    "source": "chat",
+    "summary": "Investigation into the observer CLI admin requirement mismatch and the decision to make --require-admin fail fast instead of degrading silently."
+  },
+  "events": [
+    {
+      "at": "2026-05-04T20:53:51.4010881-04:00",
+      "type": "CREATED",
+      "note": "Created as an architect record for the observer admin requirement contract issue."
+    },
+    {
+      "at": "2026-05-04T20:53:51.6304816-04:00",
+      "type": "RESOLVED",
+      "note": "Recorded the fail-fast observer fix and its verification evidence."
+    },
+    {
+      "at": "2026-05-07T23:03:57.8287852-04:00",
+      "type": "UPDATED",
+      "note": "Backfilled meta.json for the resolved architect entry."
+    }
+  ]
+}

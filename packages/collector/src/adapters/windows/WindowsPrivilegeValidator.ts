@@ -33,8 +33,9 @@ export class WindowsPrivilegeValidator implements OSPrivilegeValidator<WindowsPr
                     [
                         'Task Sentinel is not running with Administrator privileges.',
                         'Some Windows process data may be incomplete or unavailable.',
-                        'Affected fields may include user/owner, command line, executable path, parent process details, signatures, hashes, and protected process metadata.',
-                        'For more accurate FULL_AUDIT results, restart the IDE or terminal as Administrator.',
+                        // commented out to keep logging minimal
+                        // 'Affected fields may include user/owner, command line, executable path, parent process details, signatures, hashes, and protected process metadata.',
+                        // 'For more accurate FULL_AUDIT results, restart the IDE or terminal as Administrator.',
                     ].join(' '),
                 ]
         };

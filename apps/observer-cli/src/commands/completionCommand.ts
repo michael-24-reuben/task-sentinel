@@ -36,6 +36,7 @@ export async function completionCommand(shell: string, action?: string): Promise
     // Load the completion spec
     const specPath = join(
         __dirname,
+        '..',
         'completion',
         'task-sentinel.completion.json'
     );

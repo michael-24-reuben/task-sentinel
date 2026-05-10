@@ -1,0 +1,168 @@
+import {
+    aliasesForScriptSections,
+    approveProcessCollectionFields,
+    LIGHT_PROFILE,
+    LIGHT_SCAN,
+    FULL_AUDIT,
+    FULL_PROFILE,
+    ProcessCollectionProfile,
+    resolveScanSections,
+    type ScriptSection,
+    STANDARD_PROFILE,
+    STANDARD_SCAN,
+    SURVEILLANCE_PROFILE,
+    SURVEILLANCE_SCAN
+} from "@task-sentinel/collector";
+import {PolicyEvaluationMode} from "@task-sentinel/policy-engine";
+import {CliOptions, DEFAULT_OPTIONS} from "../apps/observer-cli/src/types/cliOptions.js";
+
+let SCAN_LEVEL_MODE: PolicyEvaluationMode = DEFAULT_OPTIONS.scanLevelMode;
+const MODE_TO_SCAN_LEVEL = {
+    LIGHT: LIGHT_SCAN,
+    STANDARD: STANDARD_SCAN,
+    SURVEILLANCE: SURVEILLANCE_SCAN,
+    FULL: FULL_AUDIT,
+} as const satisfies Record<PolicyEvaluationMode, ScriptSection[]>;
+
+function parseNumberArg(args: string[], name: string, fallback: number): number {
+    const prefix = `--${name}=`;
+    const match = args.find((arg) => arg.startsWith(prefix));
+    if (!match) return fallback;
+
+    const parsed = Number(match.slice(prefix.length));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function parseOptionalNumberArg(args: string[], name: string): number | undefined {
+    const prefix = `--${name}=`;
+    const match = args.find((arg) => arg.startsWith(prefix));
+    if (!match) return undefined;
+
+    const parsed = Number(match.slice(prefix.length));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function parseProfile(args: string[]): ProcessCollectionProfile {
+    const match = args.find((arg) => arg.startsWith('--profile='));
+    if (!match) return DEFAULT_OPTIONS.profile;
+
+    switch (match.slice('--profile='.length).toUpperCase()) {
+        case 'LIGHT':
+            return LIGHT_PROFILE;
+        case 'STANDARD':
+            return STANDARD_PROFILE;
+        case 'SURVEILLANCE':
+            return SURVEILLANCE_PROFILE;
+        case 'FULL':
+            return FULL_PROFILE;
+        default:
+            return DEFAULT_OPTIONS.profile;
+    }
+}
+
+function parseScanLevel(args: string[]): ScriptSection[] {
+    const match = args.find((arg) => arg.startsWith('--scan-level='));
+    if (!match) return DEFAULT_OPTIONS.scanLevel;
+
+    const level = match.slice('--scan-level='.length).toUpperCase();
+    switch (level) {
+        case 'LIGHT': {
+            SCAN_LEVEL_MODE = 'LIGHT';
+            return LIGHT_SCAN;
+        }
+        case 'STANDARD': {
+            SCAN_LEVEL_MODE = 'STANDARD';
+            return STANDARD_SCAN;
+        }
+        case 'SURVEILLANCE': {
+            SCAN_LEVEL_MODE = 'SURVEILLANCE';
+            return SURVEILLANCE_SCAN;
+        }
+        case 'FULL': {
+            SCAN_LEVEL_MODE = 'FULL';
+            return FULL_AUDIT;
+        }
+        default: {
+            SCAN_LEVEL_MODE = 'FULL';
+            // identity, telemetry, resources, trust, deep, network, disk, gpu, window, security, all
+            const scanFields = resolveScanSections(
+                level.split(',').map((field) => field.trim()),
+            );
+
+            if (scanFields.length === 0) {
+                console.log(`[SCAN LEVEL] No valid scan fields found, defaulting...`);
+                return DEFAULT_OPTIONS.scanLevel;
+            } else {
+                const profileAliases = aliasesForScriptSections(scanFields);
+
+                if (profileAliases.length === 0) {
+                    console.log(`[SCAN LEVEL] Scan fields produced no profile aliases, defaulting...`);
+                    return DEFAULT_OPTIONS.scanLevel;
+                }
+
+                approveProcessCollectionFields(profileAliases);
+
+                return scanFields;
+            }
+        }
+    }
+}
+
+function profileFromScanSections(sections: readonly ScriptSection[]): ProcessCollectionProfile {
+    return approveProcessCollectionFields(aliasesForScriptSections(sections),);
+}
+
+function lookupTypeSelectionRule<const T extends readonly string[]>(cliArgs: readonly string[], selections: T, options: {
+                                                                        fromIndex?: number;
+                                                                        ignoreCase?: boolean;
+                                                                    } = {},
+): T[number] | undefined {
+    const {fromIndex = 0, ignoreCase = false,} = options;
+
+    const candidateArgs = cliArgs.slice(fromIndex);
+
+    for (const selection of selections) {
+        const expected = `--${selection}`;
+
+        const matched = candidateArgs.some((arg) =>
+            ignoreCase ? arg.toLowerCase() === expected.toLowerCase() : arg === expected,
+        );
+
+        if (matched) {
+            return selection;
+        }
+    }
+
+    return undefined;
+}
+
+export function parseArgs(args: string[]): CliOptions {
+    const selectedMode = lookupTypeSelectionRule(
+        args,
+        ['LIGHT', 'STANDARD', 'SURVEILLANCE', 'FULL'] as PolicyEvaluationMode[],
+        {ignoreCase: true}
+    );
+    const scanLevelMode = selectedMode
+        ? selectedMode.toUpperCase() as PolicyEvaluationMode
+        : DEFAULT_OPTIONS.scanLevelMode;
+
+    let scanLevel = selectedMode ? MODE_TO_SCAN_LEVEL[scanLevelMode] : parseScanLevel(args);
+    const profileOverride = args.some((arg) => arg.startsWith('--profile='));
+
+    return {
+        intervalMs: parseNumberArg(args, 'interval', DEFAULT_OPTIONS.intervalMs),
+        sampleWindowMs: parseNumberArg(args, 'sample-window', DEFAULT_OPTIONS.sampleWindowMs),
+        cpuSpikePercent: parseNumberArg(args, 'cpu-spike', DEFAULT_OPTIONS.cpuSpikePercent!),
+        memorySurgeMb: parseNumberArg(args, 'memory-surge', DEFAULT_OPTIONS.memorySurgeMb!),
+
+        once: args.includes('--once'),
+        clearScreen: !args.includes('--no-clear'),
+        maxScans: parseOptionalNumberArg(args, 'max-scans'),
+
+        scanLevel,
+        profile: profileOverride ? parseProfile(args) : profileFromScanSections(scanLevel),
+
+        requireAdmin: args.includes('--require-admin'),
+        scanLevelMode: SCAN_LEVEL_MODE,
+    };
+}

@@ -1,0 +1,73 @@
+task-sentinel observe <mode/(field|profile)> [options]
+├─ %mode% "mode shortcuts"
+│  ├─ --LIGHT
+│  ├─ --STANDARD
+│  ├─ --SURVEILLANCE
+│  └─ --FULL
+│
+├─ %field% "scan field selection"
+│  └─ --scan-level=<value>
+│     ├─ %value% "preset values"
+│     │  ├─ FAST
+│     │  ├─ STANDARD
+│     │  ├─ SURVEILLANCE
+│     │  └─ FULL
+│     │
+│     ├─ grouped field values
+│     │  ├─ identity
+│     │  ├─ telemetry
+│     │  ├─ resources
+│     │  ├─ trust
+│     │  ├─ deep
+│     │  ├─ network
+│     │  ├─ disk
+│     │  ├─ gpu
+│     │  ├─ window
+│     │  ├─ security
+│     │  └─ all
+│     │
+│     └─ direct script section values
+│        ├─ parent-pid
+│        ├─ execution-path
+│        ├─ command-line
+│        ├─ user
+│        ├─ cim
+│        ├─ owner
+│        ├─ metadata-publisher
+│        ├─ cpu
+│        ├─ memory
+│        ├─ disk
+│        ├─ network
+│        ├─ gpu
+│        ├─ threads
+│        ├─ handles
+│        ├─ lifecycle
+│        ├─ priority
+│        ├─ memory-deep
+│        ├─ disk-deep
+│        ├─ network-deep
+│        ├─ window
+│        └─ security
+│
+├─ %profile% "collection profile override"
+│  └─ --profile=<value>
+│     ├─ FAST
+│     ├─ STANDARD
+│     ├─ SURVEILLANCE
+│     └─ FULL
+│
+├─ "polling / run control"
+│  ├─ --interval=<number>
+│  ├─ --sample-window=<number>
+│  ├─ --max-scans=<number>
+│  └─ --once
+│
+├─ threshold tuning
+│  ├─ --cpu-spike=<number>
+│  └─ --memory-surge=<number>
+│
+├─ console behavior
+│  └─ --no-clear
+│
+└─ privilege behavior
+   └─ --require-admin

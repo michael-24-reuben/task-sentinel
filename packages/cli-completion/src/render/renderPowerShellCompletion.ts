@@ -123,14 +123,15 @@ export function getPowerShellSetupHelp(spec: CompletionSpec): string {
 ## Quick Setup
 
 1. Save the completion script:
-   task-sentinel completion powershell > $PROFILE/task-sentinel-completion.ps1
 
-2. Add to your PowerShell profile:
-   ${spec.program} >> $PROFILE
-   # Then add this line to $PROFILE:
-   . $PROFILE/task-sentinel-completion.ps1
+   task-sentinel completion powershell > "$HOME\Documents\PowerShell\task-sentinel-completion.ps1"
+
+2. Add this line to your PowerShell profile:
+
+   . "$HOME\Documents\PowerShell\task-sentinel-completion.ps1"
 
 3. Reload your profile:
+
    . $PROFILE
 
 ## Manual Installation

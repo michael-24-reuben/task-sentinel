@@ -1,0 +1,37 @@
+{
+  "id": "2026-05-09-observe-command-resolution-test-matrix",
+  "title": "Observe Command Resolution Test Matrix",
+  "status": "archived",
+  "createdAt": "2026-05-09T00:00:00-04:00",
+  "activatedAt": null,
+  "resolvedAt": null,
+  "archivedAt": "2026-05-09T00:00:00-04:00",
+  "updatedAt": "2026-05-09T00:00:00-04:00",
+  "tags": [
+    "cli",
+    "observer",
+    "arg-resolution",
+    "scan-level",
+    "profile",
+    "mode",
+    "verification",
+    "manual-test"
+  ],
+  "related": [],
+  "origin": {
+    "source": "chat",
+    "summary": "Archived historical stub for testing observe command parsing; superseded by the active architect entry with the same id."
+  },
+  "events": [
+    {
+      "at": "2026-05-09T00:00:00-04:00",
+      "type": "CREATED",
+      "note": "Created manual verification matrix for observe command argument resolution."
+    },
+    {
+      "at": "2026-05-09T00:00:00-04:00",
+      "type": "ARCHIVED",
+      "note": "Preserved as an archived snapshot after the active architect entry was created."
+    }
+  ]
+}

@@ -1,17 +1,17 @@
 // Caution: Save the real bin command for when the CLI package is closer to release
 // #!/usr/bin/env tsx
 
-import {UserDecisionRule} from '@task-sentinel/shared';
+import {stringifyWithInlineNodes, UserDecisionRule} from '@task-sentinel/shared';
 import {ProcessCollector,} from '@task-sentinel/collector';
-import {runObserver,} from './runtime/observer.js';
+import {ObserverPolicyEvaluatedContext, runObserver,} from './runtime/observer.js';
 import {resolveRuntimeArgs} from "./args/resolveRuntimeArgs.js";
 import {parseAndRun} from './commands/completionCommand.js';
-// import {appendFile} from "node:fs/promises";
+import {appendFile} from "node:fs/promises";
 
-// const now = new Date().toISOString().replace(/[:.]/g, 'T');
-// const outputFile = `.out/out-${now}.log`;
+const now = new Date().toISOString().replace(/[:.]/g, 'T');
+const outputFile = `.out/out-${now}.log`;
 
-/*export async function defaultOnPolicyEvaluated(
+export async function writeJsonlScanLog(
     {
         scanDurationMs,
         previousScan,
@@ -31,9 +31,16 @@ import {parseAndRun} from './commands/completionCommand.js';
     const compactJson = stringifyWithInlineNodes(
         policyEvaluations,
         [
+            'classification',
+            'identity',
+            'events',
             'telemetry',
+            'network',
             'resources',
+            'lifecycle',
+            'window',
             'trust',
+            'io',
             'reasons',
             'activeFlags',
         ],
@@ -64,7 +71,7 @@ import {parseAndRun} from './commands/completionCommand.js';
     if (options.enableLogging) {
         console.log(logElements.join('\n'));
     }
-}*/
+}
 
 
 /**
@@ -96,12 +103,6 @@ import {parseAndRun} from './commands/completionCommand.js';
  */
 async function main(): Promise<void> {
     let args = process.argv.slice(2);
-
-    // Handle completion command (e.g., "task-sentinel completion powershell")
-    if (args[0] === 'completion') {
-        await parseAndRun(args.slice(1));
-        return;
-    }
 
     const options = resolveRuntimeArgs(args);
 
@@ -154,10 +155,10 @@ async function main(): Promise<void> {
 
     await runObserver(
         {collector, rules, options,},
-        /*async (event) => {
-        await writeJsonlScanLog(event);
-        await printHumanObserverLog(event);
-    }*/);
+        async (event) => {
+            await writeJsonlScanLog(event);
+            // await printHumanObserverLog(event);
+        });
 }
 
 main().catch((error) => {

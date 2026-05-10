@@ -1,0 +1,35 @@
+{
+  "id": "process-scan-log-storage-and-rotation",
+  "title": "Process Scan Log Storage and Rotation",
+  "status": "pending",
+  "createdAt": "2026-05-07T21:02:25.3261501-04:00",
+  "activatedAt": null,
+  "resolvedAt": null,
+  "archivedAt": null,
+  "updatedAt": "2026-05-07T23:03:57.8287852-04:00",
+  "tags": [
+    "logging",
+    "storage",
+    "jsonl",
+    "policy-evaluation",
+    "future",
+    "prd"
+  ],
+  "related": [],
+  "origin": {
+    "source": "chat",
+    "summary": "Discussion about storing raw process scan evaluation output over time for debugging, audit, and future action-package execution."
+  },
+  "events": [
+    {
+      "at": "2026-05-07T21:02:25.3261501-04:00",
+      "type": "CREATED",
+      "note": "Created as a pending architect record for process scan log storage and rotation work."
+    },
+    {
+      "at": "2026-05-07T23:03:57.8287852-04:00",
+      "type": "UPDATED",
+      "note": "Backfilled meta.json from the existing PRD and todo files."
+    }
+  ]
+}

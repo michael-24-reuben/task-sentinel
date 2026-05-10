@@ -1,0 +1,39 @@
+{
+  "id": "2026-05-06-evaluate-process-scan-diff",
+  "title": "Evaluate Process Scan Diff",
+  "status": "resolved",
+  "createdAt": "2026-05-07T20:37:55.2306276-04:00",
+  "activatedAt": null,
+  "resolvedAt": "2026-05-07T20:37:55.4738212-04:00",
+  "archivedAt": null,
+  "updatedAt": "2026-05-07T23:03:57.8287852-04:00",
+  "tags": [
+    "policy-engine",
+    "refactor",
+    "design",
+    "verification",
+    "active-process-snapshot"
+  ],
+  "related": [],
+  "origin": {
+    "source": "chat",
+    "summary": "Refactor request to split the broad evaluateProcessScanDiff evaluator into focused policy-engine modules while preserving its public entry point."
+  },
+  "events": [
+    {
+      "at": "2026-05-07T20:37:55.2306276-04:00",
+      "type": "CREATED",
+      "note": "Created as an architect record for modularizing evaluateProcessScanDiff."
+    },
+    {
+      "at": "2026-05-07T20:37:55.4738212-04:00",
+      "type": "RESOLVED",
+      "note": "Recorded the processScanDiff refactor and policy-engine typecheck verification."
+    },
+    {
+      "at": "2026-05-07T23:03:57.8287852-04:00",
+      "type": "UPDATED",
+      "note": "Backfilled meta.json for the resolved architect entry."
+    }
+  ]
+}
